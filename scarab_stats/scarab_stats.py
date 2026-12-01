@@ -1031,8 +1031,7 @@ class stat_aggregator:
 
         infra_dir = _infra_root()
         top_simpoint_only = bool(json_data["top_simpoint"])
-        workload_db_path = str(infra_dir / "workloads" / ("workloads_top_simp.json" if top_simpoint_only else "workloads_db.json"))
-        workloads_data = utilities.read_descriptor_from_json(workload_db_path)
+        workloads_data = utilities.read_workloads_db(infra_dir, top_simpoint_only)
         # ---------------------------------------------------------------------
         # Step 2: Expand the descriptor into a concrete list of simpoint tasks.
         #
@@ -1056,6 +1055,7 @@ class stat_aggregator:
                 found_subsuite = simulation["subsuite"]
                 found_workload = simulation["workload"]
                 found_cluster_id = simulation["cluster_id"]
+                found_sim_mode = simulation.get("simulation_type")
 
                 if found_cluster_id != None:
                     assert found_workload is not None, "Workload cannot be None when cluster_id is specified"
@@ -1066,7 +1066,7 @@ class stat_aggregator:
                 elif found_workload != None:
                     assert found_suite is not None, "Suite cannot be None when workload is specified"
                     assert found_subsuite is not None, "Subsuite cannot be None when workload is specified"
-                    for cid in self.get_cluster_ids(found_workload, found_suite, found_subsuite, top_simpoint_only):
+                    for cid in self.get_cluster_ids(found_workload, found_suite, found_subsuite, top_simpoint_only, sim_mode=found_sim_mode):
                         tasks.append((config, found_suite, found_subsuite, found_workload, str(cid)))
 
                 elif found_subsuite != None:
@@ -1074,7 +1074,7 @@ class stat_aggregator:
                     for workload in list(workloads_data[found_suite][found_subsuite].keys()):
                         if not isinstance(workloads_data[found_suite][found_subsuite][workload], dict):
                             continue
-                        for cid in self.get_cluster_ids(workload, found_suite, found_subsuite, top_simpoint_only, workloads_data=workloads_data):
+                        for cid in self.get_cluster_ids(workload, found_suite, found_subsuite, top_simpoint_only, workloads_data=workloads_data, sim_mode=found_sim_mode):
                             tasks.append((config, found_suite, found_subsuite, workload, str(cid)))
 
                 else:
@@ -1082,7 +1082,7 @@ class stat_aggregator:
                         for workload in list(workloads_data[found_suite][subsuite].keys()):
                             if not isinstance(workloads_data[found_suite][subsuite][workload], dict):
                                 continue
-                            for cid in self.get_cluster_ids(workload, found_suite, subsuite, top_simpoint_only, workloads_data=workloads_data):
+                            for cid in self.get_cluster_ids(workload, found_suite, subsuite, top_simpoint_only, workloads_data=workloads_data, sim_mode=found_sim_mode):
                                 tasks.append((config, found_suite, subsuite, workload, str(cid)))
 
         # ... after building tasks ...
@@ -2575,7 +2575,7 @@ class stat_aggregator:
 # TODO: Make accessible
 
     def get_simpoint_info(self, cluster_id, workload, subsuite, suite, top_simpoint_only, workloads_data=None, sp_cache=None):
-        """Get weight and segment_id for a given cluster_id from workloads_db.json or workloads_top_simp.json.
+        """Get weight and segment_id for a given cluster_id from workloads_db.json.
 
         Args:
             cluster_id: The cluster_id to look up
@@ -2587,13 +2587,8 @@ class stat_aggregator:
         Returns:
             tuple: (weight, segment_id) if found, None if not found
         """
-        infra_dir = _infra_root()
-        if top_simpoint_only:
-            workload_db_path = str(infra_dir / "workloads" / "workloads_top_simp.json")
-        else:
-            workload_db_path = str(infra_dir / "workloads" / "workloads_db.json")
         if workloads_data is None:
-            workloads_data = utilities.read_descriptor_from_json(workload_db_path)
+            workloads_data = utilities.read_workloads_db(_infra_root(), top_simpoint_only)
 
         try:
             key = (suite, subsuite, workload)
@@ -2616,6 +2611,8 @@ class stat_aggregator:
                     return 1, 0
                 if cid_i in m:
                     return m[cid_i]
+                if cid_i == 0:
+                    return 1, 0  # whole-trace run of a mode without simpoints (utilities.get_simpoints)
                 raise StopIteration
 
             # No cache provided: fall back to linear scan.
@@ -2623,21 +2620,22 @@ class stat_aggregator:
             if simpoints is None:
                 return 1, 0
             cid_i = int(cluster_id)
-            sp = next(sp for sp in simpoints if int(sp["cluster_id"]) == cid_i)
+            sp = next((sp for sp in simpoints if int(sp["cluster_id"]) == cid_i), None)
+            if sp is None and cid_i == 0:
+                return 1, 0  # whole-trace run of a mode without simpoints (utilities.get_simpoints)
+            if sp is None:
+                raise StopIteration
             return sp["weight"], sp["segment_id"]
         except StopIteration:
 
             print(f"ERROR: Could not find cluster_id {cluster_id} in simpoints for workload {workload} from suite {suite}, subsuite {subsuite}")
             return None
         except KeyError:
-            if top_simpoint_only:
-                print(f"ERROR: Could not find workload {workload} in workloads_top_simpoint.json")
-            else:
-                print(f"ERROR: Could not find workload {workload} in workloads_db.json")
+            print(f"ERROR: Could not find workload {workload} in workloads_db.json")
             return None
 
-    def get_cluster_ids(self, workload, suite, subsuite, top_simpoint_only, workloads_data=None):
-        """Get list of cluster_ids for a given workload from workloads_db.json or workloads_top_simp.json.
+    def get_cluster_ids(self, workload, suite, subsuite, top_simpoint_only, workloads_data=None, sim_mode=None):
+        """Get list of cluster_ids for a given workload from workloads_db.json.
 
         Args:
             workload: The workload name
@@ -2648,23 +2646,19 @@ class stat_aggregator:
         Returns:
             list: List of cluster_ids if found, None if workload not found
         """
-        infra_dir = _infra_root()
         if workloads_data is None:
-            if top_simpoint_only:
-                workload_db_path = str(infra_dir / "workloads" / "workloads_top_simp.json")
-            else:
-                workload_db_path = str(infra_dir / "workloads" / "workloads_db.json")
-            workloads_data = utilities.read_descriptor_from_json(workload_db_path)
+            workloads_data = utilities.read_workloads_db(_infra_root(), top_simpoint_only)
 
         try:
-            sim_mode = workloads_data[suite][subsuite][workload]["simulation"]["prioritized_mode"]
+            # Use the mode the launcher used (the descriptor's simulation_type; None means the
+            # prioritized mode): a 'pt' run of a workload with memtrace simpoints is one
+            # whole-trace job, cluster 0, not one job per memtrace simpoint.
+            if sim_mode is None:
+                sim_mode = workloads_data[suite][subsuite][workload]["simulation"]["prioritized_mode"]
             simpoints = utilities.get_simpoints(workloads_data[suite][subsuite][workload], sim_mode)
             return list(simpoints.keys())
         except (KeyError, TypeError):
-            if top_simpoint_only:
-                print(f"ERROR: Could not find workload {workload} in workloads_top_simp.json")
-            else:
-                print(f"ERROR: Could not find workload {workload} in workloads_db.json")
+            print(f"ERROR: Could not find workload {workload} in workloads_db.json")
             return None
 
     # Print markdown table to easily report to github
