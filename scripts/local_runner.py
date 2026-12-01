@@ -29,6 +29,7 @@ from .utilities import (
         remove_old_job_logs,
         print_simulation_status_summary,
         normalize_simulations,
+        resolve_warmup,
         require_aslr_disabled,
         use_apptainer,
         )
@@ -188,6 +189,7 @@ def run_simulation(user, descriptor_data, workloads_data, infra_dir, descriptor_
                 seg_size = simulation_data["segment_size"]
             if sim_mode == "pt":
                 trace_warmup = simulation_data["warmup"]
+                seg_size = simulation_data["segment_size"]
             if sim_mode == "exec":
                 require_aslr_disabled(dbg_lvl)
                 env_vars = simulation_data["env_vars"]
@@ -230,7 +232,8 @@ def run_simulation(user, descriptor_data, workloads_data, infra_dir, descriptor_
                                                  docker_prefix, docker_container_name, traces_dir,
                                                  docker_home, config_key, config, sim_mode, scarab_binary,
                                                  seg_size, architecture, cluster_id, warmup, trace_warmup, trace_type,
-                                                 trace_file, env_vars, bincmd, client_bincmd, filename, infra_dir, application_dir, perf_stat=bool(descriptor_data.get("perf_stat", False)))
+                                                 trace_file, env_vars, bincmd, client_bincmd, filename, infra_dir, application_dir, perf_stat=bool(descriptor_data.get("perf_stat", False)),
+                                                 scarab_in_pin=bool(configs[config_key].get("scarab_in_pin", False)))
                     tmp_files.add(filename)
                     command = '/bin/bash ' + filename
                     remove_jobs.add((config_key, suite, subsuite, workload, cluster_id))
@@ -300,24 +303,30 @@ def run_simulation(user, descriptor_data, workloads_data, infra_dir, descriptor_
             # Run all the workloads within suite
             if workload == None and subsuite == None:
                 for subsuite_ in workloads_data[suite].keys():
+                    if subsuite_.startswith("_"):  # skip metadata keys (e.g. _scarab_sim_githash)
+                        continue
                     for workload_ in workloads_data[suite][subsuite_].keys():
+                        if workload_.startswith("_"):  # skip metadata keys (e.g. _scarab_sim_githash)
+                            continue
                         sim_mode_ = sim_mode
                         if sim_mode_ == None:
                             sim_mode_ = workloads_data[suite][subsuite_][workload_]["simulation"]["prioritized_mode"]
-                        if sim_warmup == None:  # Use the whole warmup available in the trace if not specified
-                            sim_warmup = workloads_data[suite][subsuite_][workload_]["simulation"][sim_mode_]["warmup"]
-                        run_single_workload(suite, subsuite_, workload_, exp_cluster_id, sim_mode_, sim_warmup)
+                        warmup = resolve_warmup(workloads_data, suite, subsuite_, workload_, sim_mode_, sim_warmup)
+                        run_single_workload(suite, subsuite_, workload_, exp_cluster_id, sim_mode_, warmup)
             elif workload == None and subsuite != None:
                 for workload_ in workloads_data[suite][subsuite].keys():
+                    if workload_.startswith("_"):  # skip metadata keys (e.g. _scarab_sim_githash)
+                        continue
                     sim_mode_ = sim_mode
                     if sim_mode_ == None:
                         sim_mode_ = workloads_data[suite][subsuite][workload_]["simulation"]["prioritized_mode"]
-                    if sim_warmup == None:  # Use the whole warmup available in the trace if not specified
-                        sim_warmup = workloads_data[suite][subsuite][workload_]["simulation"][sim_mode_]["warmup"]
-                    run_single_workload(suite, subsuite, workload_, exp_cluster_id, sim_mode_, sim_warmup)
+                    warmup = resolve_warmup(workloads_data, suite, subsuite, workload_, sim_mode_, sim_warmup)
+                    run_single_workload(suite, subsuite, workload_, exp_cluster_id, sim_mode_, warmup)
             elif workload != None and subsuite == None:
                 found = False
                 for subsuite_ in workloads_data[suite].keys():
+                    if subsuite_.startswith("_"):  # skip metadata keys (e.g. _scarab_sim_githash)
+                        continue
                     if not workload in workloads_data[suite][subsuite_].keys():
                         continue
                     found = True
@@ -326,16 +335,14 @@ def run_simulation(user, descriptor_data, workloads_data, infra_dir, descriptor_
                 sim_mode_ = sim_mode
                 if sim_mode_ == None:
                     sim_mode_ = workloads_data[suite][_subsuite][workload]["simulation"]["prioritized_mode"]
-                if sim_warmup == None:  # Use the whole warmup available in the trace if not specified
-                    sim_warmup = workloads_data[suite][_subsuite][workload]["simulation"][sim_mode_]["warmup"]
-                run_single_workload(suite, _subsuite, workload, exp_cluster_id, sim_mode_, sim_warmup)
+                warmup = resolve_warmup(workloads_data, suite, _subsuite, workload, sim_mode_, sim_warmup)
+                run_single_workload(suite, _subsuite, workload, exp_cluster_id, sim_mode_, warmup)
             else:
                 sim_mode_ = sim_mode
                 if sim_mode_ == None:
                     sim_mode_ = workloads_data[suite][subsuite][workload]["simulation"]["prioritized_mode"]
-                if sim_warmup == None:  # Use the whole warmup available in the trace if not specified
-                    sim_warmup = workloads_data[suite][subsuite][workload]["simulation"][sim_mode_]["warmup"]
-                run_single_workload(suite, subsuite, workload, exp_cluster_id, sim_mode_, sim_warmup)
+                warmup = resolve_warmup(workloads_data, suite, subsuite, workload, sim_mode_, sim_warmup)
+                run_single_workload(suite, subsuite, workload, exp_cluster_id, sim_mode_, warmup)
 
         print("Wait processes...")
         for p in processes:
@@ -471,7 +478,7 @@ def run_tracing(user, descriptor_data, workload_db_path, infra_dir, dbg_lvl = 2)
             info(f"Removing temporary run script {tmp}", dbg_lvl)
             os.remove(tmp)
 
-        finish_trace(user, descriptor_data, workload_db_path, infra_dir, dbg_lvl)
+        finish_trace(user, descriptor_data, workload_db_path, dbg_lvl)
     except Exception as e:
         print("An exception occurred:", e)
         traceback.print_exc()  # Print the full stack trace

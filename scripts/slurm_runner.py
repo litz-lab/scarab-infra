@@ -9,8 +9,6 @@ import re
 import sys
 import traceback
 from concurrent.futures import ThreadPoolExecutor
-import json
-from pathlib import Path
 
 # Per-simpoint memory scheduling constants
 DEFAULT_MEM_MB = 4096    # fallback when no base_memory_mb data exists in workloads_db
@@ -41,6 +39,7 @@ from .utilities import (
         print_simulation_status_summary,
         run_on_node,
         normalize_simulations,
+        resolve_warmup,
         require_aslr_disabled,
         use_apptainer,
         )
@@ -570,6 +569,7 @@ def run_simulation(user, descriptor_data, workloads_data, infra_dir, descriptor_
                 seg_size = simulation_data["segment_size"]
             if sim_mode == "pt":
                 trace_warmup = simulation_data["warmup"]
+                seg_size = simulation_data["segment_size"]
             if sim_mode == "exec":
                 require_aslr_disabled(dbg_lvl)
                 env_vars = simulation_data["env_vars"]
@@ -624,7 +624,7 @@ def run_simulation(user, descriptor_data, workloads_data, infra_dir, descriptor_
                     # Compute per-simpoint memory request from workloads_db base_memory_mb_by_mode for this simulation mode.
                     base_memory_mb = None
                     try:
-                        wl_entry = memory_db[suite][subsuite][workload]
+                        wl_entry = workloads_data[suite][subsuite][workload]
                         lookup_mode = sim_mode
                         if str(cluster_id) == "0":
                             base_memory_mb = get_mode_specific_base_memory(wl_entry, lookup_mode, wl_entry)
@@ -665,7 +665,8 @@ def run_simulation(user, descriptor_data, workloads_data, infra_dir, descriptor_
                                                  docker_prefix, docker_container_name, traces_dir,
                                                  docker_home, config_key, config, sim_mode, binary_name,
                                                  seg_size, architecture, cluster_id, warmup, trace_warmup, trace_type,
-                                                 trace_file, env_vars, bincmd, client_bincmd, filename, infra_dir, application_dir, slurm=True, perf_stat=bool(descriptor_data.get("perf_stat", False)))
+                                                 trace_file, env_vars, bincmd, client_bincmd, filename, infra_dir, application_dir, slurm=True, perf_stat=bool(descriptor_data.get("perf_stat", False)),
+                                                 scarab_in_pin=bool(configs[config_key].get("scarab_in_pin", False)))
                     tmp_files.add(filename)
 
                     remove_jobs.add((config_key, suite, subsuite, workload, cluster_id))
@@ -707,15 +708,6 @@ def run_simulation(user, descriptor_data, workloads_data, infra_dir, descriptor_
             # This error prints a message. Now stop execution
             return
 
-        # Load workloads_db.json for base_memory_mb_by_mode lookups.
-        # When top_simpoint=true, workloads_data comes from workloads_top_simp.json which lacks
-        # base_memory_mb_by_mode; always read from the full DB instead.
-        try:
-            with open(Path(infra_dir) / "workloads" / "workloads_db.json") as _fh:
-                memory_db = json.load(_fh)
-        except Exception:
-            memory_db = workloads_data
-
         # Collect old job logs before submitting new jobs
         old_job_logs = get_old_job_logs(f"{experiment_dir}/logs")
 
@@ -741,9 +733,8 @@ def run_simulation(user, descriptor_data, workloads_data, infra_dir, descriptor_
                         sim_mode_ = sim_mode
                         if sim_mode_ == None:
                             sim_mode_ = workloads_data[suite][subsuite_][workload_]["simulation"]["prioritized_mode"]
-                        if sim_warmup == None:  # Use the whole warmup available in the trace if not specified
-                            sim_warmup = workloads_data[suite][subsuite_][workload_]["simulation"][sim_mode_]["warmup"]
-                        slurm_ids += run_single_workload(suite, subsuite_, workload_, exp_cluster_id, sim_mode_, sim_warmup)
+                        warmup = resolve_warmup(workloads_data, suite, subsuite_, workload_, sim_mode_, sim_warmup)
+                        slurm_ids += run_single_workload(suite, subsuite_, workload_, exp_cluster_id, sim_mode_, warmup)
             elif workload == None and subsuite != None:
                 for workload_ in workloads_data[suite][subsuite].keys():
                     if not isinstance(workloads_data[suite][subsuite][workload_], dict):
@@ -751,9 +742,8 @@ def run_simulation(user, descriptor_data, workloads_data, infra_dir, descriptor_
                     sim_mode_ = sim_mode
                     if sim_mode_ == None:
                         sim_mode_ = workloads_data[suite][subsuite][workload_]["simulation"]["prioritized_mode"]
-                    if sim_warmup == None:  # Use the whole warmup available in the trace if not specified
-                        sim_warmup = workloads_data[suite][subsuite][workload_]["simulation"][sim_mode_]["warmup"]
-                    slurm_ids += run_single_workload(suite, subsuite, workload_, exp_cluster_id, sim_mode_, sim_warmup)
+                    warmup = resolve_warmup(workloads_data, suite, subsuite, workload_, sim_mode_, sim_warmup)
+                    slurm_ids += run_single_workload(suite, subsuite, workload_, exp_cluster_id, sim_mode_, warmup)
             elif workload != None and subsuite == None:
                 found = False
                 for subsuite_ in workloads_data[suite].keys():
@@ -765,16 +755,14 @@ def run_simulation(user, descriptor_data, workloads_data, infra_dir, descriptor_
                 sim_mode_ = sim_mode
                 if sim_mode_ == None:
                     sim_mode_ = workloads_data[suite][_subsuite][workload]["simulation"]["prioritized_mode"]
-                if sim_warmup == None:  # Use the whole warmup available in the trace if not specified
-                    sim_warmup = workloads_data[suite][_subsuite][workload]["simulation"][sim_mode_]["warmup"]
-                slurm_ids += run_single_workload(suite, _subsuite, workload, exp_cluster_id, sim_mode_, sim_warmup)
+                warmup = resolve_warmup(workloads_data, suite, _subsuite, workload, sim_mode_, sim_warmup)
+                slurm_ids += run_single_workload(suite, _subsuite, workload, exp_cluster_id, sim_mode_, warmup)
             else:
                 sim_mode_ = sim_mode
                 if sim_mode_ == None:
                     sim_mode_ = workloads_data[suite][subsuite][workload]["simulation"]["prioritized_mode"]
-                if sim_warmup == None:  # Use the whole warmup available in the trace if not specified
-                    sim_warmup = workloads_data[suite][subsuite][workload]["simulation"][sim_mode_]["warmup"]
-                slurm_ids += run_single_workload(suite, subsuite, workload, exp_cluster_id, sim_mode_, sim_warmup)
+                warmup = resolve_warmup(workloads_data, suite, subsuite, workload, sim_mode_, sim_warmup)
+                slurm_ids += run_single_workload(suite, subsuite, workload, exp_cluster_id, sim_mode_, warmup)
         print("\nSubmitted all jobs")
         # Clean up temp files
         for tmp in tmp_files:
@@ -997,7 +985,7 @@ def run_tracing(user, descriptor_data, workload_db_path, infra_dir, dbg_lvl = 2,
         # on all Phase 2 segment jobs). Host does not call finish_trace here.
         # If no jobs were submitted, finish_trace should run here.
         if not parallel_segments or len(tmp_files) == 0:
-            finish_trace(user, descriptor_data, workload_db_path, infra_dir, dbg_lvl)
+            finish_trace(user, descriptor_data, workload_db_path, dbg_lvl)
     except Exception as e:
         print("An exception occurred:", e)
         traceback.print_exc()  # Print the full stack trace

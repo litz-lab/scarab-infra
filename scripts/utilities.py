@@ -10,7 +10,6 @@ import shlex
 import shutil
 from collections import deque
 from pathlib import Path
-import importlib
 import sys
 from typing import Dict, Iterator, Optional, Tuple
 
@@ -24,8 +23,6 @@ project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
-import workloads.extract_top_simpoints as extract_top_simpoints
-importlib.reload(extract_top_simpoints)
 import workloads.collect_trace_sizes as collect_trace_sizes
 
 from scripts.image_identity import image_content_hash, image_context_pathspec, image_tag_for
@@ -185,6 +182,32 @@ def read_descriptor_from_json(filename="experiment.json", dbg_lvl = 1):
     except json.JSONDecodeError as e:
         err(f"Error decoding JSON in file '{filename}': {e}", dbg_lvl)
         return None
+
+def keep_top_simpoints(data, count = 3):
+    # Keep the `count` highest-weight simpoints of every workload and renormalize their weights
+    if isinstance(data, dict):
+        simpoints = data.get("simpoints")
+        if isinstance(simpoints, list):
+            simpoints = sorted([sp for sp in simpoints if sp.get("weight") is not None],
+                               key = lambda sp: sp["weight"], reverse = True)[:count]
+            total = sum(sp["weight"] for sp in simpoints)
+            if total:
+                for sp in simpoints:
+                    sp["weight"] = sp["weight"] / total
+            data["simpoints"] = simpoints
+        for value in data.values():
+            keep_top_simpoints(value, count)
+    elif isinstance(data, list):
+        for item in data:
+            keep_top_simpoints(item, count)
+
+# workloads database reader
+def read_workloads_db(infra_dir, top_simpoint = False, dbg_lvl = 1):
+    # Read workloads_db.json, reduced to the top simpoints when the descriptor asks for them
+    workloads_data = read_descriptor_from_json(f"{infra_dir}/workloads/workloads_db.json", dbg_lvl)
+    if workloads_data is not None and top_simpoint:
+        keep_top_simpoints(workloads_data)
+    return workloads_data
 
 # json descriptor writer
 def write_json_descriptor(filename, descriptor_data, dbg_lvl = 1):
@@ -471,6 +494,21 @@ def remove_stale_containers(base: str, dbg_lvl: int = 1) -> None:
                        capture_output=True, text=True)
 
 
+# Scarab trees with an in_pin target also build the PIN tool with scarab inside it (obj-in-pin/pin_exec.so),
+# for configurations with "scarab_in_pin": true.
+IN_PIN_BUILD = "if grep -q '^in_pin:' Makefile; then make in_pin -j{jobs}; fi"
+
+
+def _cache_in_pin_tool(scarab_path, infra_dir, cache_name, build_mode, dbg_lvl):
+    """Caches the scarab-in-PIN tool (scarab's in_pin target) under cache_name, if it was built."""
+    built = Path(scarab_path) / "src" / "pin" / "pin_exec" / "obj-in-pin" / "pin_exec.so"
+    if not built.is_file():
+        return
+    name = _cache_bin_name(cache_name, build_mode) if build_mode else cache_name
+    _copy_atomic(built, Path(infra_dir) / "scarab_builds" / name)
+    info(f"Cached scarab-in-PIN tool as {name}", dbg_lvl)
+
+
 def build_scarab_binary(user, scarab_path, scarab_build, docker_home, docker_prefix, infra_dir, dbg_lvl=1, stream_build=False):
     local_uid = os.getuid()
     local_gid = os.getgid()
@@ -484,7 +522,8 @@ def build_scarab_binary(user, scarab_path, scarab_build, docker_home, docker_pre
         result = subprocess.run(
             f"{exe} --home {docker_home}:/home/{user} --bind {scarab_path}:/scarab "
             f"--bind {infra_dir}:{INFRA_MOUNT_TARGET}:ro {sif} /bin/bash -c "
-            f"'{setup} && cd /scarab/src && make {scarab_build} -j{os.cpu_count()}'", shell=True)
+            f"'{setup} && cd /scarab/src && make clean_pin_exec && make {scarab_build} -j{os.cpu_count()} && "
+            f"{IN_PIN_BUILD.format(jobs=os.cpu_count())}'", shell=True)
         if result.returncode != 0:
             raise RuntimeError("Scarab build returned with non-zero code")
         return
@@ -518,7 +557,9 @@ def build_scarab_binary(user, scarab_path, scarab_build, docker_home, docker_pre
                     f"{docker_container_name}",
                     "/bin/bash",
                     "-c",
-                    f"cd /scarab/src && make {scarab_build} -j{os.cpu_count()}"
+                    # the pin tool's dependency files name the Pin kit it was last built with
+                    f"cd /scarab/src && make clean_pin_exec && make {scarab_build} -j{os.cpu_count()} && "
+                    f"{IN_PIN_BUILD.format(jobs=os.cpu_count())}"
             ]
 
         if stream_build:
@@ -865,6 +906,18 @@ def _temporary_scarab_checkout(scarab_path: str, target_ref: str, dbg_lvl: int):
             raise RuntimeError(f"Unable to restore scarab repo to {original_ref}") from checkout_error
 
 
+def _copy_atomic(src, dest) -> None:
+    """Copy src to dest via a temporary file and rename, so an interrupted copy never
+    leaves a truncated binary under dest and a running job's binary is never rewritten."""
+    tmp = f"{dest}.tmp.{os.getpid()}"
+    try:
+        shutil.copy2(src, tmp)
+        os.replace(tmp, dest)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
 def _cache_bin_name(bin_name: str, build_mode: str) -> str:
     if bin_name.endswith((".opt", ".dbg")):
         return bin_name
@@ -1073,15 +1126,16 @@ def _build_missing_scarab_version(
             cache_name = _cache_bin_name(bin_name, build_mode)
             dest = Path(infra_dir) / "scarab_builds" / cache_name
             dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(built_bin, dest)
+            _copy_atomic(built_bin, dest)
             info(f"Cached new scarab binary at {dest}", dbg_lvl)
             
             built_pin_exec = Path(scarab_path) / "src" / "pin" / "pin_exec" / "obj-intel64" / "pin_exec.so"
             if built_pin_exec.is_file():
                 pin_cache_name = _cache_bin_name(f"pin_exec_{bin_name}", build_mode)
                 pin_dest = Path(infra_dir) / "scarab_builds" / pin_cache_name
-                shutil.copy2(built_pin_exec, pin_dest)
+                _copy_atomic(built_pin_exec, pin_dest)
             info(f"Cached new pin_exec binary at {pin_dest}", dbg_lvl)
+            _cache_in_pin_tool(scarab_path, infra_dir, f"pin_exec_in_pin_{bin_name}", build_mode, dbg_lvl)
     except subprocess.CalledProcessError as exc:
         err(
             f"Failed to checkout {target_hash} in scarab repository: {exc.stderr or exc.stdout or exc}",
@@ -1304,11 +1358,11 @@ def rebuild_scarab(infra_dir, scarab_path, user, docker_home, docker_prefix, sca
                 if current_githash_binaries == []:
                     githash_name = _cache_bin_name(f"scarab_{cache_tag}_0", build_mode)
                     githash_scarab_bin = f"{infra_dir}/scarab_builds/{githash_name}"
-                    shutil.copy2(scarab_bin, githash_scarab_bin)
+                    _copy_atomic(scarab_bin, githash_scarab_bin)
                     pin_exec_src = f"{scarab_path}/src/pin/pin_exec/obj-intel64/pin_exec.so"
                     if os.path.isfile(pin_exec_src):
                         pin_cache_name = _cache_bin_name(f"pin_exec_scarab_{cache_tag}_0", build_mode)
-                        shutil.copy2(pin_exec_src, f"{infra_dir}/scarab_builds/{pin_cache_name}")
+                        _copy_atomic(pin_exec_src, f"{infra_dir}/scarab_builds/{pin_cache_name}")
                 elif not current_indicies:
                     githash_name = _cache_bin_name(f"scarab_{cache_tag}", build_mode)
                     githash_scarab_bin = f"{infra_dir}/scarab_builds/{githash_name}"
@@ -1351,11 +1405,13 @@ def rebuild_scarab(infra_dir, scarab_path, user, docker_home, docker_prefix, sca
                 githash_scarab_bin = f"{infra_dir}/scarab_builds/{githash_name}"
 
             info(f"Copying scarab binary for {githash_scarab_bin} to cache", dbg_lvl)
-            shutil.copy2(scarab_bin, githash_scarab_bin)
+            _copy_atomic(scarab_bin, githash_scarab_bin)
             pin_exec_src = f"{scarab_path}/src/pin/pin_exec/obj-intel64/pin_exec.so"
             if os.path.isfile(pin_exec_src):
                 pin_cache = githash_name.replace("scarab_", "pin_exec_scarab_", 1)
-                shutil.copy2(pin_exec_src, f"{infra_dir}/scarab_builds/{pin_cache}")
+                _copy_atomic(pin_exec_src, f"{infra_dir}/scarab_builds/{pin_cache}")
+            _cache_in_pin_tool(scarab_path, infra_dir, githash_name.replace("scarab_", "pin_exec_in_pin_scarab_", 1),
+                               None, dbg_lvl)
             current_path = Path(current_scarab_bin)
             if current_path.exists() or current_path.is_symlink():
                 current_path.unlink()
@@ -1491,7 +1547,7 @@ def prepare_simulation(user, scarab_path, scarab_build, docker_home, experiment_
                         dbg_lvl,
                     )
                 elif os.path.isfile(repo_scarab_bin):
-                    shutil.copy2(repo_scarab_bin, current_scarab_bin)
+                    _copy_atomic(repo_scarab_bin, current_scarab_bin)
                     info(
                         "Interactive mode: reused existing Scarab repo binary without rebuilding.",
                         dbg_lvl,
@@ -1543,27 +1599,29 @@ def prepare_simulation(user, scarab_path, scarab_build, docker_home, experiment_
             else:
                 dest_mode = dest_dir / f"{bin_name}.{build_mode}"
             try:
-                shutil.copy2(scarab_ver, dest_plain)
+                _copy_atomic(scarab_ver, dest_plain)
             except Exception:
                 os.system(f"cp {scarab_ver} {dest_plain}")
             if dest_mode != dest_plain:
                 try:
-                    shutil.copy2(scarab_ver, dest_mode)
+                    _copy_atomic(scarab_ver, dest_mode)
                 except Exception:
                     os.system(f"cp {scarab_ver} {dest_mode}")
 
             pin_cache_name = _cache_bin_name(f"pin_exec_{bin_name}", build_mode)
-            if not pin_cache_name.endswith(".so"):
-                pin_cache_name += ".so"
-            
             pin_cached = f"{infra_dir}/scarab_builds/{pin_cache_name}"
+            if not os.path.isfile(pin_cached):
+                raise FileNotFoundError(f"pin_exec for {bin_name} not found in scarab_builds")
             pin_obj_dir = dest_dir / "pin" / "pin_exec" / "obj-intel64"
             pin_obj_dir.mkdir(parents=True, exist_ok=True)
             pin_dest = pin_obj_dir / f"pin_exec_{bin_name}.so"
+            in_pin_cached = Path(infra_dir) / "scarab_builds" / _cache_bin_name(f"pin_exec_in_pin_{bin_name}", build_mode)
+            if in_pin_cached.is_file():
+                _copy_atomic(in_pin_cached, pin_obj_dir / f"pin_exec_in_pin_{bin_name}.so")
 
-            pin_src = pin_cached if os.path.isfile(pin_cached) else pin_exec_so
+            pin_src = pin_cached
             try:
-                shutil.copy2(pin_src, pin_dest)
+                _copy_atomic(pin_src, pin_dest)
             except Exception:
                 os.system(f"cp {pin_src} {pin_dest}")
 
@@ -1591,6 +1649,24 @@ def prepare_simulation(user, scarab_path, scarab_build, docker_home, experiment_
                 continue
             with open(params_target, "wb") as handle:
                 handle.write(params_blob)
+
+        # Export each hash's launcher too: it changes with the binary (e.g. --scarab_in_pin), and the working
+        # tree's copy below may be from another commit.
+        for bin_name in scarab_binaries:
+            match = binary_pattern.match(bin_name)
+            if not match:
+                continue
+            target_hash = match.group(1)
+            bin_target = Path(experiment_dir) / "scarab" / f"bin.{target_hash}"
+            if bin_target.is_dir():
+                continue
+            try:
+                archive = subprocess.check_output(
+                    ["git", "archive", target_hash, "bin/scarab_launch.py", "bin/scarab_globals"], cwd=scarab_path)
+                bin_target.mkdir(parents=True)
+                subprocess.run(["tar", "-x", "--strip-components=1", "-C", str(bin_target)], input=archive, check=True)
+            except Exception as exc:
+                warn(f"Unable to export the launcher for scarab {target_hash}: {exc}", dbg_lvl)
 
         # Required for non mode 4. Copy launch scripts from the docker container's scarab repo.
         # NOTE: Could cause issues if a copied version of scarab is incompatible with the version of
@@ -1723,14 +1799,16 @@ def finish_simulation(user, docker_home, descriptor_path, root_dir, experiment_n
 def generate_single_scarab_run_command(user, workload_home, experiment, config_key, config,
                                        mode, seg_size, arch, scarab_binary, cluster_id,
                                        warmup, trace_warmup, trace_type, trace_file,
-                                       env_vars, bincmd, client_bincmd):
+                                       env_vars, bincmd, client_bincmd, scarab_in_pin=False):
 
     if mode == "memtrace":
         command = f"run_memtrace_single_simpoint.sh \\\"{workload_home}\\\" \\\"/home/{user}/simulations/{experiment}/{config_key}\\\" \\\"{config}\\\" \\\"{seg_size}\\\" \\\"{arch}\\\" \\\"{warmup}\\\" \\\"{trace_warmup}\\\" \\\"{trace_type}\\\" /home/{user}/simulations/{experiment}/scarab {cluster_id} {trace_file} {scarab_binary}"
     elif mode == "pt":
-        command = f"run_pt_single_simpoint.sh \\\"{workload_home}\\\" \\\"/home/{user}/simulations/{experiment}/{config_key}\\\" \\\"{config}\\\" \\\"{arch}\\\" \\\"{warmup}\\\" /home/{user}/simulations/{experiment}/scarab {scarab_binary}"
+        command = f"run_pt_single_simpoint.sh \\\"{workload_home}\\\" \\\"/home/{user}/simulations/{experiment}/{config_key}\\\" \\\"{config}\\\" \\\"{arch}\\\" \\\"{warmup}\\\" /home/{user}/simulations/{experiment}/scarab {scarab_binary} {seg_size}"
     elif mode == "exec":
         env_vars_safe = env_vars if env_vars else ""
+        if scarab_in_pin:  # run_exec_single_simpoint.sh: scarab inside the PIN tool
+            env_vars_safe = f"{env_vars_safe} SCARAB_IN_PIN=1".strip()
         client_bincmd_safe = client_bincmd if client_bincmd else ""
         command = (
             "run_exec_single_simpoint.sh "
@@ -1763,11 +1841,12 @@ def write_docker_command_to_file(user, local_uid, local_gid, workload, workload_
                                  docker_home, config_key, config, scarab_mode, scarab_binary,
                                  seg_size, architecture, cluster_id, warmup, trace_warmup, trace_type,
                                  trace_file, env_vars, bincmd, client_bincmd, filename, infra_dir, application_dir, slurm=False,
-                                 perf_stat=False):
+                                 perf_stat=False, scarab_in_pin=False):
     try:
         scarab_cmd = generate_single_scarab_run_command(user, workload_home, experiment_name, config_key, config,
                                                         scarab_mode, seg_size, architecture, scarab_binary, cluster_id,
-                                                        warmup, trace_warmup, trace_type, trace_file, env_vars, bincmd, client_bincmd)
+                                                        warmup, trace_warmup, trace_type, trace_file, env_vars, bincmd, client_bincmd,
+                                                        scarab_in_pin=scarab_in_pin)
         # Descriptor "perf_stat": true makes a run fail when perf cannot count host instructions
         # on its node, instead of running unmeasured.
         if perf_stat:
@@ -2069,6 +2148,12 @@ def get_image_name(workloads_data, simulation):
             sim_mode = predef_sim_mode
 
     return workloads_data[suite][subsuite][workload]["simulation"][sim_mode]["image_name"]
+
+def resolve_warmup(workloads_data, suite, subsuite, workload, sim_mode, sim_warmup):
+    """The descriptor's warmup, or all the trace has when the descriptor is silent."""
+    if sim_warmup is not None:
+        return sim_warmup
+    return workloads_data[suite][subsuite][workload]["simulation"][sim_mode]["warmup"]
 
 def normalize_simulations(simulations):
     """Expand simulation entries where 'workload' is a list into individual entries."""
@@ -2936,7 +3021,7 @@ def prepare_trace(user, scarab_path, scarab_build, docker_home, job_name, infra_
                     dbg_lvl,
                 )
             elif os.path.isfile(repo_scarab_bin):
-                shutil.copy2(repo_scarab_bin, current_scarab_bin)
+                _copy_atomic(repo_scarab_bin, current_scarab_bin)
                 info(
                     "Interactive mode: reused existing Scarab repo binary without rebuilding.",
                     dbg_lvl,
@@ -3007,7 +3092,7 @@ def missing_cluster_then_trace_segments(trace_dir, workload) -> list[str]:
                     missing.append(seg)
     return missing
 
-def finish_trace(user, descriptor_data, workload_db_path, infra_dir, dbg_lvl):
+def finish_trace(user, descriptor_data, workload_db_path, dbg_lvl):
     def read_first_line(file_path):
         with open(file_path, 'r') as f:
             value = f.readline().rstrip('\n')
@@ -3180,8 +3265,6 @@ def finish_trace(user, descriptor_data, workload_db_path, infra_dir, dbg_lvl):
 
         collect_trace_sizes.update_trace_sizes(workload_db_data, target_traces_dir, finalized)
         write_json_descriptor(workload_db_path, workload_db_data, dbg_lvl)
-        extract_top_simpoints.modify_simpoints_in_place(workload_db_data)
-        write_json_descriptor(f"{infra_dir}/workloads/workloads_top_simp.json", workload_db_data, dbg_lvl)
 
 
     except Exception as e:
