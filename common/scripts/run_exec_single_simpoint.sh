@@ -125,3 +125,6 @@ printf '%q ' "${scarabCmd[@]}" > $SIMHOME/launch_cmd.txt
 PERF_PREFIX=$(perf_stat_prefix "$OUTDIR/$segID/perf_stat.txt") || exit 1
 eval $PERF_PREFIX $scarabCmd &
 wait $!
+rc=$?
+perf_record_report "$OUTDIR/$segID"
+exit $rc

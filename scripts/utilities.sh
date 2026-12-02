@@ -101,4 +101,21 @@ perf_stat_prefix () {
     return $fail
   fi
   printf '%s stat -e instructions:u -x, -o %q --' "$perf_bin" "$out"
+  # Descriptor "perf_record": true also samples the run's user cycles (perf_record_report). -m 4: the default
+  # buffer is ~512 KB per CPU, so one run would use the user's whole perf mlock budget and concurrent runs fail.
+  [ "${PERF_RECORD:-0}" = 1 ] && printf ' %s record -m 4 -F 999 -e cycles:u -o %q --' "$perf_bin" "$(dirname "$out")/perf.data"
+  return 0
+}
+
+perf_record_report () {
+  # Where the run's host cycles went (perf.data from perf_stat_prefix), by process and binary, then by symbol.
+  [ -f "$1/perf.data" ] || return 0
+  local perf_bin
+  perf_bin=$(ls -d /usr/lib/linux-tools-*/perf 2>/dev/null | head -1)
+  [ -x "$perf_bin" ] || perf_bin=perf
+  {
+    "$perf_bin" report -i "$1/perf.data" --stdio --no-children --sort comm,dso 2>/dev/null | grep -v '^#' | grep -v '^$' | head -20
+    echo "--- symbols"
+    "$perf_bin" report -i "$1/perf.data" --stdio --no-children --sort comm,dso,sym 2>/dev/null | grep -v '^#' | grep -v '^$' | head -80
+  } > "$1/perf_report.txt"
 }
