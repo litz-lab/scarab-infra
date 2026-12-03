@@ -1841,7 +1841,7 @@ def write_docker_command_to_file(user, local_uid, local_gid, workload, workload_
                                  docker_home, config_key, config, scarab_mode, scarab_binary,
                                  seg_size, architecture, cluster_id, warmup, trace_warmup, trace_type,
                                  trace_file, env_vars, bincmd, client_bincmd, filename, infra_dir, application_dir, slurm=False,
-                                 perf_stat=False, scarab_in_pin=False):
+                                 perf_stat=False, scarab_in_pin=False, perf_record=False):
     try:
         scarab_cmd = generate_single_scarab_run_command(user, workload_home, experiment_name, config_key, config,
                                                         scarab_mode, seg_size, architecture, scarab_binary, cluster_id,
@@ -1851,6 +1851,8 @@ def write_docker_command_to_file(user, local_uid, local_gid, workload, workload_
         # on its node, instead of running unmeasured.
         if perf_stat:
             scarab_cmd = f"REQUIRE_PERF_STAT=1 {scarab_cmd}"
+        if perf_record:
+            scarab_cmd = f"PERF_RECORD=1 {scarab_cmd}"
         with open(filename, "w") as f:
             f.write("#!/bin/bash\n")
             f.write(f"echo \"Running {config_key} {workload_home} {cluster_id} {scarab_mode}\"\n")
