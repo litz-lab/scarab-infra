@@ -288,6 +288,9 @@ def validate_simulation(workloads_data, simulations, dbg_lvl = 2):
                         if sim_warmup is not None and sim_mode_ == "memtrace" and sim_warmup > workloads_data[suite][subsuite_][workload_]["simulation"]["memtrace"]["warmup"]:
                             err(f"{sim_warmup} is not a valid warmup for workload {workload_} and {sim_mode_}.", dbg_lvl)
                             exit(1)
+                        if sim_warmup is None and "warmup" not in workloads_data[suite][subsuite_][workload_]["simulation"][sim_mode_]:
+                            err(f"Workload {workload_} has no default warmup in {sim_mode_} mode; set \"warmup\" in the descriptor (0 for a cold start).", dbg_lvl)
+                            exit(1)
 
             else:
                 for workload_ in workloads_data[suite][subsuite].keys():
@@ -302,6 +305,9 @@ def validate_simulation(workloads_data, simulations, dbg_lvl = 2):
                         exit(1)
                     if sim_warmup is not None and sim_mode_ == "memtrace" and sim_warmup > workloads_data[suite][subsuite][workload_]["simulation"]["memtrace"]["warmup"]:
                         err(f"{sim_warmup} is not a valid warmup for workload {workload_} and {sim_mode_}.", dbg_lvl)
+                        exit(1)
+                    if sim_warmup is None and "warmup" not in workloads_data[suite][subsuite][workload_]["simulation"][sim_mode_]:
+                        err(f"Workload {workload_} has no default warmup in {sim_mode_} mode; set \"warmup\" in the descriptor (0 for a cold start).", dbg_lvl)
                         exit(1)
         else:
             if subsuite == None:
@@ -320,6 +326,9 @@ def validate_simulation(workloads_data, simulations, dbg_lvl = 2):
                     if sim_warmup is not None and sim_mode_ == "memtrace" and sim_warmup > workloads_data[suite][subsuite_][workload]["simulation"]["memtrace"]["warmup"]:
                         err(f"{sim_warmup} is not a valid warmup for workload {workload} and {sim_mode_}.", dbg_lvl)
                         exit(1)
+                    if sim_warmup is None and "warmup" not in workloads_data[suite][subsuite_][workload]["simulation"][sim_mode_]:
+                        err(f"Workload {workload} has no default warmup in {sim_mode_} mode; set \"warmup\" in the descriptor (0 for a cold start).", dbg_lvl)
+                        exit(1)
                 if not found:
                     err(f"Workload '{workload}' is not valid in suite {suite}", dbg_lvl)
                     exit(1)
@@ -336,6 +345,9 @@ def validate_simulation(workloads_data, simulations, dbg_lvl = 2):
                     exit(1)
                 if sim_warmup is not None and sim_mode_ == "memtrace" and sim_warmup > workloads_data[suite][subsuite][workload]["simulation"]["memtrace"]["warmup"]:
                     err(f"{sim_warmup} is not a valid warmup for workload {workload} and {sim_mode_}.", dbg_lvl)
+                    exit(1)
+                if sim_warmup is None and "warmup" not in workloads_data[suite][subsuite][workload]["simulation"][sim_mode_]:
+                    err(f"Workload {workload} has no default warmup in {sim_mode_} mode; set \"warmup\" in the descriptor (0 for a cold start).", dbg_lvl)
                     exit(1)
 
             if cluster_id != None:
@@ -2161,7 +2173,10 @@ def resolve_warmup(workloads_data, suite, subsuite, workload, sim_mode, sim_warm
     """The descriptor's warmup, or all the trace has when the descriptor is silent."""
     if sim_warmup is not None:
         return sim_warmup
-    return workloads_data[suite][subsuite][workload]["simulation"][sim_mode]["warmup"]
+    mode_data = workloads_data[suite][subsuite][workload]["simulation"][sim_mode]
+    if "warmup" not in mode_data:  # exec workloads have no trace, so no default (validate_simulation rejects this)
+        raise ValueError(f"{suite}/{subsuite}/{workload} has no default warmup in {sim_mode} mode; set \"warmup\" in the descriptor")
+    return mode_data["warmup"]
 
 def normalize_simulations(simulations):
     """Expand simulation entries where 'workload' is a list into individual entries."""
