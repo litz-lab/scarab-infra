@@ -11,7 +11,7 @@
           "exec":{
             "image_name":"allbench_traces",
             "segment_size":10000000,
-            "env_vars":null,
+            "env_vars":"GLIBC_TUNABLES=glibc.cpu.hwcaps=-AVX512F_Usable,-AVX512DQ_Usable",
             "binary_cmd":"\\$tmpdir/application/dhrystone/dhry",
             "client_bincmd":null
           }
