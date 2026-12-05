@@ -2880,7 +2880,8 @@ def resolve_stat_name(stat_name: str, available_stats: List[str]) -> Tuple[str, 
         return float_candidate, True
     return normalized, False
 
-def run_visualize(descriptor_name: str) -> int:
+def run_visualize(descriptor_name: str, simpoint_filter: Optional[str] = None) -> int:
+    """simpoint_filter: None = workload-weighted rows; else one row per "workload simpoint" containing it."""
     loaded = load_simulation_experiment(descriptor_name, action_label="Visualization")
     if loaded is None:
         return 1
@@ -2974,9 +2975,16 @@ def run_visualize(descriptor_name: str) -> int:
         Also records the values into `aggregates` for the JSON emit.
         """
         label = display_name or stat_name
-        all_data = experiment.retrieve_stats(configs, [stat_name], workloads)
+        if simpoint_filter is None:
+            all_data = experiment.retrieve_stats(configs, [stat_name], workloads)
+            row_keys = list(workloads)
+        else:
+            all_data = experiment.retrieve_stats(configs, [stat_name], workloads, aggregation_level="Simpoint")
+            row_keys = [col[len(baseline) + 1:] for wl in workloads for col in experiment.data.columns
+                        if col.startswith(f"{baseline} {wl} ") and simpoint_filter in col[len(baseline) + 1:]]
         if all_data is None:
             return
+        all_data = {key: float(val) for key, val in all_data.items()}
         recorded = aggregates.setdefault(stat_name, {})
 
         def average(values: List[float], *, use_geomean: bool) -> Optional[float]:
@@ -3005,10 +3013,10 @@ def run_visualize(descriptor_name: str) -> int:
             return (cur / base - 1.0) * 100.0
 
         rows: List[List[str]] = []
-        workloads_for_table = workloads + ["Avg"]
+        workloads_for_table = row_keys + ["Avg"]
 
         baseline_values = {
-            wl: all_data.get(f"{baseline} {wl} {stat_name}") for wl in workloads
+            wl: all_data.get(f"{baseline} {wl} {stat_name}") for wl in row_keys
         }
         baseline_avg = average(
             [val for val in baseline_values.values() if val is not None],
@@ -3027,7 +3035,7 @@ def run_visualize(descriptor_name: str) -> int:
                 if wl == "Avg":
                     cfg_values = [
                         all_data.get(f"{cfg} {workload} {stat_name}")
-                        for workload in workloads
+                        for workload in row_keys
                     ]
                     value = average(
                         [val for val in cfg_values if val is not None],
@@ -3106,6 +3114,11 @@ def run_visualize(descriptor_name: str) -> int:
             print("WARN: Simpoints with missing data detected. NaN values will be used if ALL simpoints are missing.")
             print("      Otherwise, missing simpoints will be omitted from aggregation.")
             print("      First 5 missing/failed sps (config suite/subsuite/workload simpoint_id):", ', '.join(failed_sps[:5].index))
+
+        if simpoint_filter is not None:  # tables only: the plots and aggregates.json are per workload
+            for stat, label in zip(resolved_stats, stats_list):
+                print_markdown_table(stat, display_name=label)
+            continue
 
         if plot_type != "stacked" or len(stats_list) == 1:
             print_markdown_table(resolved_stats[0], display_name=stats_list[0])
@@ -3220,7 +3233,7 @@ def run_visualize(descriptor_name: str) -> int:
 
     # For consumers tracking numbers over time (scripts/weekly_perf_sweep.py);
     # reuses this function's weighting instead of re-deriving it.
-    if aggregates:
+    if aggregates and simpoint_filter is None:
         aggregates_path = stats_path.with_name("aggregates.json")
         payload = {
             "experiment": descriptor.get("experiment"),
@@ -4373,6 +4386,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="Plot IPC and speedup for collected stats in json/<DESCRIPTOR>.json.",
     )
     parser.add_argument(
+        "--simpoints",
+        nargs="?",
+        const="",
+        metavar="FILTER",
+        help="With --visualize: one table row per simpoint instead of per workload; "
+        "FILTER keeps rows whose 'suite/subsuite/workload simpoint' contains it (e.g. 'gcc 1970').",
+    )
+    parser.add_argument(
         "--collect-mem",
         dest="collect_mem",
         metavar="DESCRIPTOR",
@@ -4596,7 +4617,7 @@ def main() -> int:
             print(exc)
             return 1
     if args.visualize:
-        return run_visualize(args.visualize)
+        return run_visualize(args.visualize, args.simpoints)
     if args.collect_mem:
         return run_collect_mem(args.collect_mem)
     if args.collect_stats:
