@@ -1852,7 +1852,7 @@ def write_docker_command_to_file(user, local_uid, local_gid, workload, workload_
         if perf_stat:
             scarab_cmd = f"REQUIRE_PERF_STAT=1 {scarab_cmd}"
         if perf_record:
-            scarab_cmd = f"PERF_RECORD=1 {scarab_cmd}"
+            scarab_cmd = f"PERF_RECORD={'callgraph' if perf_record == 'callgraph' else 1} {scarab_cmd}"
         with open(filename, "w") as f:
             f.write("#!/bin/bash\n")
             f.write(f"echo \"Running {config_key} {workload_home} {cluster_id} {scarab_mode}\"\n")

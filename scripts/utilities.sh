@@ -104,6 +104,9 @@ perf_stat_prefix () {
   # Descriptor "perf_record": true also samples the run's user cycles (perf_record_report). -m 4: the default
   # buffer is ~512 KB per CPU, so one run would use the user's whole perf mlock budget and concurrent runs fail.
   [ "${PERF_RECORD:-0}" = 1 ] && printf ' %s record -m 4 -F 999 -e cycles:u -o %q --' "$perf_bin" "$(dirname "$out")/perf.data"
+  # "perf_record": "callgraph" also records callers: DWARF unwinding (opt builds have no frame pointers), sampled
+  # less often because each sample carries 4 KB of stack.
+  [ "${PERF_RECORD:-0}" = callgraph ] && printf ' %s record -m 16 -F 199 -e cycles:u --call-graph dwarf,4096 -o %q --' "$perf_bin" "$(dirname "$out")/perf.data"
   return 0
 }
 
@@ -114,8 +117,12 @@ perf_record_report () {
   perf_bin=$(ls -d /usr/lib/linux-tools-*/perf 2>/dev/null | head -1)
   [ -x "$perf_bin" ] || perf_bin=perf
   {
-    "$perf_bin" report -i "$1/perf.data" --stdio --no-children --sort comm,dso 2>/dev/null | grep -v '^#' | grep -v '^$' | head -20
+    "$perf_bin" report -i "$1/perf.data" --stdio --no-children --sort comm,dso -g none 2>/dev/null | grep -v '^#' | grep -v '^$' | head -20
     echo "--- symbols"
-    "$perf_bin" report -i "$1/perf.data" --stdio --no-children --sort comm,dso,sym 2>/dev/null | grep -v '^#' | grep -v '^$' | head -80
+    "$perf_bin" report -i "$1/perf.data" --stdio --no-children --sort comm,dso,sym -g none 2>/dev/null | grep -v '^#' | grep -v '^$' | head -80
+    if [ "${PERF_RECORD:-0}" = callgraph ]; then
+      echo "--- callers (symbols >= 1%)"
+      "$perf_bin" report -i "$1/perf.data" --stdio --no-children --sort sym --percent-limit 1 -g graph,0.5,callee,function,percent 2>/dev/null | grep -v '^#' | grep -v '^$' | head -600
+    fi
   } > "$1/perf_report.txt"
 }
