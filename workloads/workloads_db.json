@@ -11,6 +11,7 @@
           "exec":{
             "image_name":"allbench_traces",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"GLIBC_TUNABLES=glibc.cpu.hwcaps=-AVX512F_Usable,-AVX512DQ_Usable",
             "binary_cmd":"\\$tmpdir/application/dhrystone/dhry",
             "client_bincmd":null
@@ -4731,6 +4732,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/cpu2017/benchspec/CPU/compile-538-clang.sh 538.imagick_r_train",
             "client_bincmd":null
@@ -4744,7 +4746,7 @@
           },
           "pt":{
             "image_name":"allbench_traces",
-            "warmup":49999999,
+            "warmup":50000000,
             "size_bytes":300184223,
             "segment_size":10000000
           }
@@ -5118,6 +5120,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"/bin/bash \\$tmpdir/cpu2017/bin/runcpu --config=memtrace --action=build 538.imagick_r",
             "client_bincmd":null
@@ -5417,6 +5420,7 @@
           "exec":{
             "image_name":"sysbench",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"/usr/sbin/mysqld --basedir=/usr --datadir=/var/lib/mysql --plugin-dir=/usr/lib/mysql/plugin --log-error=/var/log/mysql/error.log --pid-file=53302ceef040.pid",
             "client_bincmd":"sysbench \\$tmpdir/sysbench/src/lua/oltp_read_write.lua --mysql-host=127.0.0.1 --mysql-port=3306 --mysql-user=sbtest --db-driver=mysql --tables=10 --table-size=10000 --time=600 run"
@@ -5430,7 +5434,7 @@
           },
           "pt":{
             "image_name":"allbench_traces",
-            "warmup":49999999,
+            "warmup":50000000,
             "size_bytes":265825420,
             "segment_size":10000000
           }
@@ -5483,6 +5487,7 @@
           "exec":{
             "image_name":"sysbench",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"/usr/lib/postgresql/12/bin/postgres -D /var/lib/postgresql/12/main -c config_file=/etc/postgresql/12/main/postgresql.conf",
             "client_bincmd":"sysbench \\$tmpdir/sysbench/src/lua/oltp_point_select.lua --pgsql-host=127.0.0.1 --pgsql-port=5432 --pgsql-user=sbtest --pgsql-password=password --db-driver=pgsql --tables=10 --table-size=10000 --time=600 run"
@@ -5496,7 +5501,7 @@
           },
           "pt":{
             "image_name":"allbench_traces",
-            "warmup":49999999,
+            "warmup":50000000,
             "size_bytes":249057842,
             "segment_size":10000000
           }
@@ -5618,6 +5623,7 @@
           "exec":{
             "image_name":"verilator",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/rocket-chip/emulator/emulator-freechips.rocketchip.system-DefaultConfigN8 +cycle-count \\$tmpdir/rocket-chip/emulator/dhrystone-head.riscv",
             "client_bincmd":null
@@ -5631,7 +5637,7 @@
           },
           "pt":{
             "image_name":"allbench_traces",
-            "warmup":49999999,
+            "warmup":50000000,
             "size_bytes":436603925,
             "segment_size":10000000
           }
@@ -6077,6 +6083,7 @@
           "exec":{
             "image_name":"xgboost",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"python3 \\$tmpdir/test-arg.py",
             "client_bincmd":null
@@ -6244,13 +6251,14 @@
           "prioritized_mode":"pt",
           "exec":{
             "image_name":"dacapo",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"java -Djava.compiler=NONE -jar \\$tmpdir/dacapo-23.11-chopin.jar cassandra -n 1 -t 1",
             "client_bincmd":null
           },
           "pt":{
             "image_name":"allbench_traces",
-            "warmup":49999999,
+            "warmup":50000000,
             "size_bytes":260889150,
             "segment_size":10000000
           }
@@ -6265,13 +6273,14 @@
           "prioritized_mode":"pt",
           "exec":{
             "image_name":"oss",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$HHVM \\$tmpdir/oss-performance/perf.php --drupal7 --hhvm:$(echo \\$HHVM)",
             "client_bincmd":null
           },
           "pt":{
             "image_name":"allbench_traces",
-            "warmup":49999999,
+            "warmup":50000000,
             "size_bytes":179554364,
             "segment_size":10000000
           }
@@ -6286,13 +6295,14 @@
           "prioritized_mode":"pt",
           "exec":{
             "image_name":"renaissance",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"java -jar \\$tmpdir/renaissance-gpl-0.10.0.jar finagle-chirper -r 10",
             "client_bincmd":null
           },
           "pt":{
             "image_name":"allbench_traces",
-            "warmup":49999999,
+            "warmup":50000000,
             "size_bytes":231432432,
             "segment_size":10000000
           }
@@ -6307,13 +6317,14 @@
           "prioritized_mode":"pt",
           "exec":{
             "image_name":"renaissance",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"java -jar \\$tmpdir/renaissance-gpl-0.10.0.jar finagle-http -r 10",
             "client_bincmd":null
           },
           "pt":{
             "image_name":"allbench_traces",
-            "warmup":49999999,
+            "warmup":50000000,
             "size_bytes":210185052,
             "segment_size":10000000
           }
@@ -6331,13 +6342,14 @@
           "prioritized_mode":"pt",
           "exec":{
             "image_name":"dacapo",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/graalvm-ce-java11-22.3.1/bin/java -Djava.compiler=NONE -jar \\$tmpdir/dacapo-23.11-chopin.jar kafka -n 1 -t 1",
             "client_bincmd":null
           },
           "pt":{
             "image_name":"allbench_traces",
-            "warmup":49999999,
+            "warmup":50000000,
             "size_bytes":295271376,
             "segment_size":10000000
           }
@@ -6352,13 +6364,14 @@
           "prioritized_mode":"pt",
           "exec":{
             "image_name":"oss",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$HHVM \\$tmpdir/oss-performance/perf.php --mediawiki --hhvm:$(echo \\$HHVM)",
             "client_bincmd":null
           },
           "pt":{
             "image_name":"allbench_traces",
-            "warmup":49999999,
+            "warmup":50000000,
             "size_bytes":174310232,
             "segment_size":10000000
           }
@@ -6373,7 +6386,7 @@
           "prioritized_mode":"pt",
           "pt":{
             "image_name":"allbench_traces",
-            "warmup":49999999,
+            "warmup":50000000,
             "size_bytes":266630823,
             "segment_size":10000000
           }
@@ -6390,13 +6403,14 @@
           "prioritized_mode":"pt",
           "exec":{
             "image_name":"dacapo",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"java -Djava.compiler=NONE -jar \\$tmpdir/dacapo-23.11-chopin.jar dacapo -n 1 -t 1",
             "client_bincmd":null
           },
           "pt":{
             "image_name":"allbench_traces",
-            "warmup":49999999,
+            "warmup":50000000,
             "size_bytes":224966295,
             "segment_size":10000000
           }
@@ -6411,13 +6425,14 @@
           "prioritized_mode":"pt",
           "exec":{
             "image_name":"oss",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$HHVM \\$tmpdir/oss-performance/perf.php --wordpress --hhvm:$(echo \\$HHVM)",
             "client_bincmd":null
           },
           "pt":{
             "image_name":"allbench_traces",
-            "warmup":49999999,
+            "warmup":50000000,
             "size_bytes":204313008,
             "segment_size":10000000
           }
@@ -6442,6 +6457,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/400.perlbench/run/run_base_ref_gcc43-64bit.0000/perlbench_base.gcc43-64bit -I./lib checkspam.pl 2500 5 25 11 150 1 1 1 1",
             "client_bincmd":null
@@ -6497,6 +6513,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/400.perlbench/run/run_base_ref_gcc43-64bit.0000/perlbench_base.gcc43-64bit -I./lib diffmail.pl 4 800 10 17 19 300",
             "client_bincmd":null
@@ -6552,6 +6569,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/400.perlbench/run/run_base_ref_gcc43-64bit.0000/perlbench_base.gcc43-64bit -I./lib splitmail.pl 1600 12 26 16 4500",
             "client_bincmd":null
@@ -6657,6 +6675,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/401.bzip2/run/run_base_ref_gcc43-64bit.0000/bzip2_base.gcc43-64bit input.source 280",
             "client_bincmd":null
@@ -6772,6 +6791,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/401.bzip2/run/run_base_ref_gcc43-64bit.0000/bzip2_base.gcc43-64bit chicken.jpg 30",
             "client_bincmd":null
@@ -6917,6 +6937,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/401.bzip2/run/run_base_ref_gcc43-64bit.0000/bzip2_base.gcc43-64bit liberty.jpg 30",
             "client_bincmd":null
@@ -7062,6 +7083,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/401.bzip2/run/run_base_ref_gcc43-64bit.0000/bzip2_base.gcc43-64bit input.program 280",
             "client_bincmd":null
@@ -7197,6 +7219,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/401.bzip2/run/run_base_ref_gcc43-64bit.0000/bzip2_base.gcc43-64bit text.html 280",
             "client_bincmd":null
@@ -7302,6 +7325,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/401.bzip2/run/run_base_ref_gcc43-64bit.0000/bzip2_base.gcc43-64bit input.combined 200",
             "client_bincmd":null
@@ -7467,6 +7491,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/403.gcc/run/run_base_ref_gcc43-64bit.0000/gcc_base.gcc43-64bit 166.in -o 166.s",
             "client_bincmd":null
@@ -7682,6 +7707,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/403.gcc/run/run_base_ref_gcc43-64bit.0000/gcc_base.gcc43-64bit 200.in -o 200.s",
             "client_bincmd":null
@@ -7897,6 +7923,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/403.gcc/run/run_base_ref_gcc43-64bit.0000/gcc_base.gcc43-64bit c-typeck.in -o c-typeck.s",
             "client_bincmd":null
@@ -8102,6 +8129,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/403.gcc/run/run_base_ref_gcc43-64bit.0000/gcc_base.gcc43-64bit cp-decl.in -o cp-decl.s",
             "client_bincmd":null
@@ -8317,6 +8345,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/403.gcc/run/run_base_ref_gcc43-64bit.0000/gcc_base.gcc43-64bit expr.in -o expr.s",
             "client_bincmd":null
@@ -8532,6 +8561,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/403.gcc/run/run_base_ref_gcc43-64bit.0000/gcc_base.gcc43-64bit expr2.in -o expr2.s",
             "client_bincmd":null
@@ -8747,6 +8777,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/403.gcc/run/run_base_ref_gcc43-64bit.0000/gcc_base.gcc43-64bit g23.in -o g23.s",
             "client_bincmd":null
@@ -8952,6 +8983,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/403.gcc/run/run_base_ref_gcc43-64bit.0000/gcc_base.gcc43-64bit s04.in -o s04.s",
             "client_bincmd":null
@@ -9157,6 +9189,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/403.gcc/run/run_base_ref_gcc43-64bit.0000/gcc_base.gcc43-64bit scilab.in -o scilab.s",
             "client_bincmd":null
@@ -9372,6 +9405,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/429.mcf/run/run_base_ref_gcc43-64bit.0000/mcf_base.gcc43-64bit inp.in",
             "client_bincmd":null
@@ -9507,6 +9541,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/445.gobmk/run/run_base_ref_gcc43-64bit.0000/gobmk_base.gcc43-64bit --quiet --mode gtp < 13x13.tst",
             "client_bincmd":null
@@ -9582,6 +9617,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/445.gobmk/run/run_base_ref_gcc43-64bit.0000/gobmk_base.gcc43-64bit --quiet --mode gtp < nngs.tst",
             "client_bincmd":null
@@ -9657,6 +9693,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/445.gobmk/run/run_base_ref_gcc43-64bit.0000/gobmk_base.gcc43-64bit --quiet --mode gtp < score2.tst",
             "client_bincmd":null
@@ -9822,6 +9859,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/445.gobmk/run/run_base_ref_gcc43-64bit.0000/gobmk_base.gcc43-64bit --quiet --mode gtp < trevorc.tst",
             "client_bincmd":null
@@ -9907,6 +9945,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/445.gobmk/run/run_base_ref_gcc43-64bit.0000/gobmk_base.gcc43-64bit --quiet --mode gtp < trevord.tst",
             "client_bincmd":null
@@ -9992,6 +10031,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/456.hmmer/run/run_base_ref_gcc43-64bit.0000/hmmer_base.gcc43-64bit nph3.hmm swiss41",
             "client_bincmd":null
@@ -10047,6 +10087,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/456.hmmer/run/run_base_ref_gcc43-64bit.0000/hmmer_base.gcc43-64bit --fixed 0 --mean 500 --num 500000 --sd 350 --seed 0 retro.hmm",
             "client_bincmd":null
@@ -10102,6 +10143,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/458.sjeng/run/run_base_ref_gcc43-64bit.0000/sjeng_base.gcc43-64bit ref.txt",
             "client_bincmd":null
@@ -10157,6 +10199,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/462.libquantum/run/run_base_ref_gcc43-64bit.0000/libquantum_base.gcc43-64bit 1397 8",
             "client_bincmd":null
@@ -10282,6 +10325,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/464.h264ref/run/run_base_ref_gcc43-64bit.0000/h264ref_base.gcc43-64bit -d foreman_ref_encoder_baseline.cfg",
             "client_bincmd":null
@@ -10377,6 +10421,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/464.h264ref/run/run_base_ref_gcc43-64bit.0000/h264ref_base.gcc43-64bit -d foreman_ref_encoder_main.cfg",
             "client_bincmd":null
@@ -10592,6 +10637,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/464.h264ref/run/run_base_ref_gcc43-64bit.0000/h264ref_base.gcc43-64bit -d sss_encoder_main.cfg",
             "client_bincmd":null
@@ -10707,6 +10753,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/471.omnetpp/run/run_base_ref_gcc43-64bit.0000/omnetpp_base.gcc43-64bit omnetpp.ini",
             "client_bincmd":null
@@ -10832,6 +10879,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/473.astar/run/run_base_ref_gcc43-64bit.0000/astar_base.gcc43-64bit BigLakes2048.cfg",
             "client_bincmd":null
@@ -10957,6 +11005,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/473.astar/run/run_base_ref_gcc43-64bit.0000/astar_base.gcc43-64bit rivers.cfg",
             "client_bincmd":null
@@ -11072,6 +11121,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/483.xalancbmk/run/run_base_ref_gcc43-64bit.0000/Xalan_base.gcc43-64bit -v t5.xml xalanc.xsl",
             "client_bincmd":null
@@ -11200,6 +11250,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/410.bwaves/run/run_base_ref_gcc43-64bit.0000/bwaves_base.gcc43-64bit 2",
             "client_bincmd":null
@@ -11267,6 +11318,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/416.gamess/run/run_base_ref_gcc43-64bit.0000/gamess_base.gcc43-64bit < cytosine.2.config",
             "client_bincmd":null
@@ -11348,6 +11400,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/416.gamess/run/run_base_ref_gcc43-64bit.0000/gamess_base.gcc43-64bit < h2ocu2+.gradient.config",
             "client_bincmd":null
@@ -11401,6 +11454,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/416.gamess/run/run_base_ref_gcc43-64bit.0000/gamess_base.gcc43-64bit < triazolium.config",
             "client_bincmd":null
@@ -11454,6 +11508,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/433.milc/run/run_base_ref_gcc43-64bit.0000/milc_base.gcc43-64bit < su3imp.in",
             "client_bincmd":null
@@ -11556,6 +11611,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/434.zeusmp/run/run_base_ref_gcc43-64bit.0000/zeusmp_base.gcc43-64bit",
             "client_bincmd":null
@@ -11707,6 +11763,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/435.gromacs/run/run_base_ref_gcc43-64bit.0000/gromacs_base.gcc43-64bit -silent -deffnm gromacs -nice 0 2",
             "client_bincmd":null
@@ -11767,6 +11824,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/436.cactusADM/run/run_base_ref_gcc43-64bit.0000/cactusADM_base.gcc43-64bit benchADM.par",
             "client_bincmd":null
@@ -11806,6 +11864,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/437.leslie3d/run/run_base_ref_gcc43-64bit.0000/leslie3d_base.gcc43-64bit < leslie3d.in",
             "client_bincmd":null
@@ -11901,6 +11960,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/444.namd/run/run_base_ref_gcc43-64bit.0000/namd_base.gcc43-64bit --input namd.input --iterations 38 --output namd.out",
             "client_bincmd":null
@@ -12038,6 +12098,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/447.dealII/run/run_base_ref_gcc43-64bit.0000/dealII_base.gcc43-64bit 23",
             "client_bincmd":null
@@ -12168,6 +12229,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/450.soplex/run/run_base_ref_gcc43-64bit.0000/soplex_base.gcc43-64bit -s1 -e -m45000 pds-50.mps",
             "client_bincmd":null
@@ -12298,6 +12360,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/450.soplex/run/run_base_ref_gcc43-64bit.0000/soplex_base.gcc43-64bit -m3500 ref.mps",
             "client_bincmd":null
@@ -12365,6 +12428,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/453.povray/run/run_base_ref_gcc43-64bit.0000/povray_base.gcc43-64bit SPEC-benchmark-ref.ini",
             "client_bincmd":null
@@ -12411,6 +12475,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/454.calculix/run/run_base_ref_gcc43-64bit.0000/calculix_base.gcc43-64bit -i hyperviscoplastic",
             "client_bincmd":null
@@ -12499,6 +12564,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/459.GemsFDTD/run/run_base_ref_gcc43-64bit.0000/GemsFDTD_base.gcc43-64bit",
             "client_bincmd":null
@@ -12636,6 +12702,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/465.tonto/run/run_base_ref_gcc43-64bit.0000/tonto_base.gcc43-64bit",
             "client_bincmd":null
@@ -12794,6 +12861,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/470.lbm/run/run_base_ref_gcc43-64bit.0000/lbm_base.gcc43-64bit 3000 reference.dat 0 0 100_100_130_ldc.of",
             "client_bincmd":null
@@ -12833,6 +12901,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/481.wrf/run/run_base_ref_gcc43-64bit.0000/wrf_base.gcc43-64bit",
             "client_bincmd":null
@@ -12991,6 +13060,7 @@
           "exec":{
             "image_name":"spec2006",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2006/benchspec/CPU2006/482.sphinx3/run/run_base_ref_gcc43-64bit.0000/sphinx_livepretend_base.gcc43-64bit ctlfile . args.an4",
             "client_bincmd":null
@@ -13042,6 +13112,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/500.perlbench_r/run/run_base_refrate_memtrace-m64.0000/perlbench_r_base.memtrace-m64 -I\\$tmpdir/application/cpu2017/benchspec/CPU/500.perlbench_r/run/run_base_refrate_memtrace-m64.0000/lib \\$tmpdir/application/cpu2017/benchspec/CPU/500.perlbench_r/run/run_base_refrate_memtrace-m64.0000/checkspam.pl 2500 5 25 11 150 1 1 1 1",
             "client_bincmd":null
@@ -13100,6 +13171,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/500.perlbench_r/run/run_base_refrate_memtrace-m64.0000/perlbench_r_base.memtrace-m64 -I\\$tmpdir/application/cpu2017/benchspec/CPU/500.perlbench_r/run/run_base_refrate_memtrace-m64.0000/lib \\$tmpdir/application/cpu2017/benchspec/CPU/500.perlbench_r/run/run_base_refrate_memtrace-m64.0000/diffmail.pl 4 800 10 17 19 300",
             "client_bincmd":null
@@ -13158,6 +13230,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/500.perlbench_r/run/run_base_refrate_memtrace-m64.0000/perlbench_r_base.memtrace-m64 -I\\$tmpdir/application/cpu2017/benchspec/CPU/500.perlbench_r/run/run_base_refrate_memtrace-m64.0000/lib \\$tmpdir/application/cpu2017/benchspec/CPU/500.perlbench_r/run/run_base_refrate_memtrace-m64.0000/splitmail.pl 6400 12 26 16 100 0",
             "client_bincmd":null
@@ -13216,6 +13289,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/502.gcc_r/run/run_base_refrate_memtrace-m64.0000/cpugcc_r_base.memtrace-m64 \\$tmpdir/application/cpu2017/benchspec/CPU/502.gcc_r/run/run_base_refrate_memtrace-m64.0000/gcc-pp.c -O3 -finline-limit=0 -fif-conversion -fif-conversion2 -o \\$tmpdir/application/cpu2017/benchspec/CPU/502.gcc_r/run/run_base_refrate_memtrace-m64.0000/gcc-pp.opts-O3_-finline-limit_0_-fif-conversion_-fif-conversion2.s",
             "client_bincmd":null
@@ -13450,6 +13524,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/502.gcc_r/run/run_base_refrate_memtrace-m64.0000/cpugcc_r_base.memtrace-m64 \\$tmpdir/application/cpu2017/benchspec/CPU/502.gcc_r/run/run_base_refrate_memtrace-m64.0000/gcc-pp.c -O2 -finline-limit=36000 -fpic -o \\$tmpdir/application/cpu2017/benchspec/CPU/502.gcc_r/run/run_base_refrate_memtrace-m64.0000/gcc-pp.opts-O2_-finline-limit_36000_-fpic.s",
             "client_bincmd":null
@@ -13684,6 +13759,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/502.gcc_r/run/run_base_refrate_memtrace-m64.0000/cpugcc_r_base.memtrace-m64 \\$tmpdir/application/cpu2017/benchspec/CPU/502.gcc_r/run/run_base_refrate_memtrace-m64.0000/gcc-smaller.c -O3 -fipa-pta -o \\$tmpdir/application/cpu2017/benchspec/CPU/502.gcc_r/run/run_base_refrate_memtrace-m64.0000/gcc-smaller.opts-O3_-fipa-pta.s",
             "client_bincmd":null
@@ -13918,6 +13994,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/502.gcc_r/run/run_base_refrate_memtrace-m64.0000/cpugcc_r_base.memtrace-m64 \\$tmpdir/application/cpu2017/benchspec/CPU/502.gcc_r/run/run_base_refrate_memtrace-m64.0000/ref32.c -O5 -o \\$tmpdir/application/cpu2017/benchspec/CPU/502.gcc_r/run/run_base_refrate_memtrace-m64.0000/ref32.opts-O5.s",
             "client_bincmd":null
@@ -14163,6 +14240,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/502.gcc_r/run/run_base_refrate_memtrace-m64.0000/cpugcc_r_base.memtrace-m64 \\$tmpdir/application/cpu2017/benchspec/CPU/502.gcc_r/run/run_base_refrate_memtrace-m64.0000/ref32.c -O3 -fselective-scheduling -fselective-scheduling2 -o \\$tmpdir/application/cpu2017/benchspec/CPU/502.gcc_r/run/run_base_refrate_memtrace-m64.0000/ref32.opts-O3_-fselective-scheduling_-fselective-scheduling2.s",
             "client_bincmd":null
@@ -14397,6 +14475,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/505.mcf_r/run/run_base_refrate_memtrace-m64.0000/mcf_r_base.memtrace-m64 \\$tmpdir/application/cpu2017/benchspec/CPU/505.mcf_r/run/run_base_refrate_memtrace-m64.0000/inp.in",
             "client_bincmd":null
@@ -14466,6 +14545,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/520.omnetpp_r/run/run_base_refrate_memtrace-m64.0000/omnetpp_r_base.memtrace-m64 -c General -r 0",
             "client_bincmd":null
@@ -14513,6 +14593,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/523.xalancbmk_r/run/run_base_refrate_memtrace-m64.0000/cpuxalan_r_base.memtrace-m64 -v \\$tmpdir/application/cpu2017/benchspec/CPU/523.xalancbmk_r/run/run_base_refrate_memtrace-m64.0000/t5.xml \\$tmpdir/application/cpu2017/benchspec/CPU/523.xalancbmk_r/run/run_base_refrate_memtrace-m64.0000/xalanc.xsl",
             "client_bincmd":null
@@ -14670,6 +14751,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/525.x264_r/run/run_base_refrate_memtrace-m64.0000/x264_r_base.memtrace-m64 --pass 1 --stats \\$tmpdir/application/cpu2017/benchspec/CPU/525.x264_r/run/run_base_refrate_memtrace-m64.0000/x264_stats.log --bitrate 1000 --frames 1000 -o \\$tmpdir/application/cpu2017/benchspec/CPU/525.x264_r/run/run_base_refrate_memtrace-m64.0000/BuckBunny_New.264 \\$tmpdir/application/cpu2017/benchspec/CPU/525.x264_r/run/run_base_refrate_memtrace-m64.0000/BuckBunny.yuv 1280x720",
             "client_bincmd":null
@@ -14750,6 +14832,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/525.x264_r/run/run_base_refrate_memtrace-m64.0000/x264_r_base.memtrace-m64 --pass 2 --stats \\$tmpdir/application/cpu2017/benchspec/CPU/525.x264_r/run/run_base_refrate_memtrace-m64.0000/x264_stats.log --bitrate 1000 --dumpyuv 200 --frames 1000 -o \\$tmpdir/application/cpu2017/benchspec/CPU/525.x264_r/run/run_base_refrate_memtrace-m64.0000/BuckBunny_New.264 \\$tmpdir/application/cpu2017/benchspec/CPU/525.x264_r/run/run_base_refrate_memtrace-m64.0000/BuckBunny.yuv 1280x720",
             "client_bincmd":null
@@ -14808,6 +14891,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/525.x264_r/run/run_base_refrate_memtrace-m64.0000/x264_r_base.memtrace-m64 --seek 500 --dumpyuv 200 --frames 1250 -o \\$tmpdir/application/cpu2017/benchspec/CPU/525.x264_r/run/run_base_refrate_memtrace-m64.0000/BuckBunny_New.264 \\$tmpdir/application/cpu2017/benchspec/CPU/525.x264_r/run/run_base_refrate_memtrace-m64.0000/BuckBunny.yuv 1280x720",
             "client_bincmd":null
@@ -14866,6 +14950,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/531.deepsjeng_r/run/run_base_refrate_memtrace-m64.0000/deepsjeng_r_base.memtrace-m64 \\$tmpdir/application/cpu2017/benchspec/CPU/531.deepsjeng_r/run/run_base_refrate_memtrace-m64.0000/ref.txt",
             "client_bincmd":null
@@ -14924,6 +15009,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/541.leela_r/run/run_base_refrate_memtrace-m64.0000/leela_r_base.memtrace-m64 \\$tmpdir/application/cpu2017/benchspec/CPU/541.leela_r/run/run_base_refrate_memtrace-m64.0000/ref.sgf",
             "client_bincmd":null
@@ -14982,6 +15068,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/548.exchange2_r/run/run_base_refrate_memtrace-m64.0000/exchange2_r_base.memtrace-m64 6",
             "client_bincmd":null
@@ -15040,6 +15127,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/557.xz_r/run/run_base_refrate_memtrace-m64.0000/xz_r_base.memtrace-m64 \\$tmpdir/application/cpu2017/benchspec/CPU/557.xz_r/run/run_base_refrate_memtrace-m64.0000/cld.tar.xz 160 19cf30ae51eddcbefda78dd06014b4b96281456e078ca7c13e1c0c9e6aaea8dff3efb4ad6b0456697718cede6bd5454852652806a657bb56e07d61128434b474 59796407 61004416 6",
             "client_bincmd":null
@@ -15098,6 +15186,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/557.xz_r/run/run_base_refrate_memtrace-m64.0000/xz_r_base.memtrace-m64 \\$tmpdir/application/cpu2017/benchspec/CPU/557.xz_r/run/run_base_refrate_memtrace-m64.0000/input.combined.xz 250 a841f68f38572a49d86226b7ff5baeb31bd19dc637a922a972b2e6d1257a890f6a544ecab967c313e370478c74f760eb229d4eef8a8d2836d233d3e9dd1430bf 40401484 41217675 7",
             "client_bincmd":null
@@ -15178,6 +15267,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/557.xz_r/run/run_base_refrate_memtrace-m64.0000/xz_r_base.memtrace-m64 \\$tmpdir/application/cpu2017/benchspec/CPU/557.xz_r/run/run_base_refrate_memtrace-m64.0000/cpu2006docs.tar.xz 250 055ce243071129412e9dd0b3b69a21654033a9b723d874b2015c774fac1553d9713be561ca86f74e4f16f22e664fc17a79f30caa5ad2c04fbc447549c2810fae 23047774 23513385 6e",
             "client_bincmd":null
@@ -15261,6 +15351,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/503.bwaves_r/run/run_base_refrate_memtrace-m64.0000/bwaves_r_base.memtrace-m64 \\$tmpdir/application/cpu2017/benchspec/CPU/503.bwaves_r/run/run_base_refrate_memtrace-m64.0000/bwaves_1 < \\$tmpdir/application/cpu2017/benchspec/CPU/503.bwaves_r/run/run_base_refrate_memtrace-m64.0000/bwaves_1.in",
             "client_bincmd":null
@@ -15407,6 +15498,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/503.bwaves_r/run/run_base_refrate_memtrace-m64.0000/bwaves_r_base.memtrace-m64 \\$tmpdir/application/cpu2017/benchspec/CPU/503.bwaves_r/run/run_base_refrate_memtrace-m64.0000/bwaves_2 < \\$tmpdir/application/cpu2017/benchspec/CPU/503.bwaves_r/run/run_base_refrate_memtrace-m64.0000/bwaves_2.in",
             "client_bincmd":null
@@ -15531,6 +15623,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/503.bwaves_r/run/run_base_refrate_memtrace-m64.0000/bwaves_r_base.memtrace-m64 \\$tmpdir/application/cpu2017/benchspec/CPU/503.bwaves_r/run/run_base_refrate_memtrace-m64.0000/bwaves_3 < \\$tmpdir/application/cpu2017/benchspec/CPU/503.bwaves_r/run/run_base_refrate_memtrace-m64.0000/bwaves_3.in",
             "client_bincmd":null
@@ -15666,6 +15759,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/503.bwaves_r/run/run_base_refrate_memtrace-m64.0000/bwaves_r_base.memtrace-m64 \\$tmpdir/application/cpu2017/benchspec/CPU/503.bwaves_r/run/run_base_refrate_memtrace-m64.0000/bwaves_4 < \\$tmpdir/application/cpu2017/benchspec/CPU/503.bwaves_r/run/run_base_refrate_memtrace-m64.0000/bwaves_4.in",
             "client_bincmd":null
@@ -15812,6 +15906,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/507.cactuBSSN_r/run/run_base_refrate_memtrace-m64.0000/cactusBSSN_r_base.memtrace-m64 \\$tmpdir/application/cpu2017/benchspec/CPU/507.cactuBSSN_r/run/run_base_refrate_memtrace-m64.0000/spec_ref.par",
             "client_bincmd":null
@@ -15903,6 +15998,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/508.namd_r/run/run_base_refrate_memtrace-m64.0000/namd_r_base.memtrace-m64 --input \\$tmpdir/application/cpu2017/benchspec/CPU/508.namd_r/run/run_base_refrate_memtrace-m64.0000/apoa1.input --output \\$tmpdir/application/cpu2017/benchspec/CPU/508.namd_r/run/run_base_refrate_memtrace-m64.0000/apoa1.ref.output --iterations 65",
             "client_bincmd":null
@@ -16137,6 +16233,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/510.parest_r/run/run_base_refrate_memtrace-m64.0000/parest_r_base.memtrace-m64 ref.prm",
             "client_bincmd":null
@@ -16283,6 +16380,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/511.povray_r/run/run_base_refrate_memtrace-m64.0000/povray_r_base.memtrace-m64 \\$tmpdir/application/cpu2017/benchspec/CPU/511.povray_r/run/run_base_refrate_memtrace-m64.0000/SPEC-benchmark-ref.ini",
             "client_bincmd":null
@@ -16341,6 +16439,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/519.lbm_r/run/run_base_refrate_memtrace-m64.0000/lbm_r_base.memtrace-m64 3000 \\$tmpdir/application/cpu2017/benchspec/CPU/519.lbm_r/run/run_base_refrate_memtrace-m64.0000/reference.dat 0 0 100_100_130_ldc.of",
             "client_bincmd":null
@@ -16388,6 +16487,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/521.wrf_r/run/run_base_refrate_memtrace-m64.0000/wrf_r_base.memtrace-m64",
             "client_bincmd":null
@@ -16633,6 +16733,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/526.blender_r/run/run_base_refrate_memtrace-m64.0000/blender_r_base.memtrace-m64 \\$tmpdir/application/cpu2017/benchspec/CPU/526.blender_r/run/run_base_refrate_memtrace-m64.0000/sh3_no_char.blend --render-output \\$tmpdir/application/cpu2017/benchspec/CPU/526.blender_r/run/run_base_refrate_memtrace-m64.0000/sh3_no_char_ --threads 1 -b -F RAWTGA -s 849 -e 849 -a",
             "client_bincmd":null
@@ -16691,6 +16792,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/527.cam4_r/run/run_base_refrate_memtrace-m64.0000/cam4_r_base.memtrace-m64",
             "client_bincmd":null
@@ -16925,6 +17027,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/538.imagick_r/run/run_base_refrate_memtrace-m64.0000/imagick_r_base.memtrace-m64 -limit disk 0 \\$tmpdir/application/cpu2017/benchspec/CPU/538.imagick_r/run/run_base_refrate_memtrace-m64.0000/refrate_input.tga -edge 41 -resample 181% -emboss 31 -colorspace YUV -mean-shift 19x19+15% -resize 30% \\$tmpdir/application/cpu2017/benchspec/CPU/538.imagick_r/run/run_base_refrate_memtrace-m64.0000/refrate_output.tga",
             "client_bincmd":null
@@ -17005,6 +17108,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/544.nab_r/run/run_base_refrate_memtrace-m64.0000/nab_r_base.memtrace-m64 1am0 1122214447 122",
             "client_bincmd":null
@@ -17085,6 +17189,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/549.fotonik3d_r/run/run_base_refrate_memtrace-m64.0000/fotonik3d_r_base.memtrace-m64",
             "client_bincmd":null
@@ -17231,6 +17336,7 @@
           "exec":{
             "image_name":"spec2017",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2017/benchspec/CPU/554.roms_r/run/run_base_refrate_memtrace-m64.0000/roms_r_base.memtrace-m64 < \\$tmpdir/application/cpu2017/benchspec/CPU/554.roms_r/run/run_base_refrate_memtrace-m64.0000/ocean_benchmark2.in.x",
             "client_bincmd":null
@@ -17469,6 +17575,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/706.stockfish_r/run/run_base_refrate_memtrace.0000/stockfish_base.memtrace bench 1600 1 26 \\$tmpdir/application/cpu2026/benchspec/CPU/706.stockfish_r/run/run_base_refrate_memtrace.0000/spec_ref_pos_1to6.fen depth classical",
             "client_bincmd":null
@@ -17630,6 +17737,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/706.stockfish_r/run/run_base_refrate_memtrace.0000/stockfish_base.memtrace bench 1600 1 26 \\$tmpdir/application/cpu2026/benchspec/CPU/706.stockfish_r/run/run_base_refrate_memtrace.0000/spec_ref_pos_1to6.fen depth nnue",
             "client_bincmd":null
@@ -17818,6 +17926,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/706.stockfish_r/run/run_base_refrate_memtrace.0000/stockfish_base.memtrace bench 1600 1 26 \\$tmpdir/application/cpu2026/benchspec/CPU/706.stockfish_r/run/run_base_refrate_memtrace.0000/spec_ref_pos_7to11.fen depth nnue",
             "client_bincmd":null
@@ -18006,6 +18115,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/707.ntest_r/run/run_base_refrate_memtrace.0000/ntest_r_base.memtrace \\$tmpdir/application/cpu2026/benchspec/CPU/707.ntest_r/run/run_base_refrate_memtrace.0000/Othello.154.ggf 20 16",
             "client_bincmd":null
@@ -18149,6 +18259,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/708.sqlite_r/run/run_base_refrate_memtrace.0000/sqlite_r_base.memtrace --memdb --size 2000 --testset main --verify",
             "client_bincmd":null
@@ -18319,6 +18430,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/708.sqlite_r/run/run_base_refrate_memtrace.0000/sqlite_r_base.memtrace --memdb --size 2000 --testset cte --verify",
             "client_bincmd":null
@@ -18471,6 +18583,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/708.sqlite_r/run/run_base_refrate_memtrace.0000/sqlite_r_base.memtrace --memdb --size 1000 --testset fp --verify",
             "client_bincmd":null
@@ -18641,6 +18754,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/710.omnetpp_r/run/run_base_refrate_memtrace.0000/omnetpp_r_base.memtrace -f randomMesh.ini -c General",
             "client_bincmd":null
@@ -18766,6 +18880,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/710.omnetpp_r/run/run_base_refrate_memtrace.0000/omnetpp_r_base.memtrace -f queuenet.ini -c OneFifo",
             "client_bincmd":null
@@ -18945,6 +19060,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/710.omnetpp_r/run/run_base_refrate_memtrace.0000/omnetpp_r_base.memtrace -f queuenet.ini -c TandemFifos",
             "client_bincmd":null
@@ -19070,6 +19186,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/710.omnetpp_r/run/run_base_refrate_memtrace.0000/omnetpp_r_base.memtrace -f queuenet.ini -c SmallCQN",
             "client_bincmd":null
@@ -19204,6 +19321,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/710.omnetpp_r/run/run_base_refrate_memtrace.0000/omnetpp_r_base.memtrace -f queuenet.ini -c Ring",
             "client_bincmd":null
@@ -19311,6 +19429,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/710.omnetpp_r/run/run_base_refrate_memtrace.0000/omnetpp_r_base.memtrace -f queuenet.ini -c Terminal",
             "client_bincmd":null
@@ -19427,6 +19546,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/710.omnetpp_r/run/run_base_refrate_memtrace.0000/omnetpp_r_base.memtrace -f queuenet.ini -c CallCenter",
             "client_bincmd":null
@@ -19525,6 +19645,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/710.omnetpp_r/run/run_base_refrate_memtrace.0000/omnetpp_r_base.memtrace -f queuenet.ini -c ForkJoin",
             "client_bincmd":null
@@ -19641,6 +19762,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/710.omnetpp_r/run/run_base_refrate_memtrace.0000/omnetpp_r_base.memtrace -f queuenet.ini -c ResourceAllocation",
             "client_bincmd":null
@@ -19730,6 +19852,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/710.omnetpp_r/run/run_base_refrate_memtrace.0000/omnetpp_r_base.memtrace -f queuenet.ini -c AllocDealloc",
             "client_bincmd":null
@@ -19891,6 +20014,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/714.cpython_r/run/run_base_refrate_memtrace.0000/cpython_r_base.memtrace -I -B \\$tmpdir/application/cpu2026/benchspec/CPU/714.cpython_r/run/run_base_refrate_memtrace.0000/coreml_pb.py -i 2 -a -m \\$tmpdir/application/cpu2026/benchspec/CPU/714.cpython_r/run/run_base_refrate_memtrace.0000/Resnet50Headless.mlmodel -d 10",
             "client_bincmd":null
@@ -20043,6 +20167,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/714.cpython_r/run/run_base_refrate_memtrace.0000/cpython_r_base.memtrace -I -B \\$tmpdir/application/cpu2026/benchspec/CPU/714.cpython_r/run/run_base_refrate_memtrace.0000/coreml_pb.py -i 5 -a -c -m \\$tmpdir/application/cpu2026/benchspec/CPU/714.cpython_r/run/run_base_refrate_memtrace.0000/MobileNetV2.mlmodel -d 20",
             "client_bincmd":null
@@ -20177,6 +20302,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/714.cpython_r/run/run_base_refrate_memtrace.0000/cpython_r_base.memtrace -I -B \\$tmpdir/application/cpu2026/benchspec/CPU/714.cpython_r/run/run_base_refrate_memtrace.0000/dna_bench.py 600000",
             "client_bincmd":null
@@ -20365,6 +20491,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/721.gcc_r/run/run_base_refrate_memtrace.0000/cc1_r_base.memtrace \\$tmpdir/application/cpu2026/benchspec/CPU/721.gcc_r/run/run_base_refrate_memtrace.0000/gcc-pp.c -O2 -fpic -o gcc-pp.c.opts-O2_-fpic.s",
             "client_bincmd":null
@@ -20517,6 +20644,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/721.gcc_r/run/run_base_refrate_memtrace.0000/cc1_r_base.memtrace \\$tmpdir/application/cpu2026/benchspec/CPU/721.gcc_r/run/run_base_refrate_memtrace.0000/gcc-smaller.c -O3 -fipa-pta -o gcc-smaller.c.opts-O3_-fipa-pta.s",
             "client_bincmd":null
@@ -20660,6 +20788,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/721.gcc_r/run/run_base_refrate_memtrace.0000/cc1_r_base.memtrace \\$tmpdir/application/cpu2026/benchspec/CPU/721.gcc_r/run/run_base_refrate_memtrace.0000/ref32.c -O3 -finline-limit=12000 -fno-tree-vrp -o ref32.c.opts-O3_-finline-limit_12000_-fno-tree-vrp.s",
             "client_bincmd":null
@@ -20821,6 +20950,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/723.llvm_r/run/run_base_refrate_memtrace.0000/llvm-opt_r_base.memtrace \\$tmpdir/application/cpu2026/benchspec/CPU/723.llvm_r/run/run_base_refrate_memtrace.0000/transformsplus.bc -S -O3 -mcpu=pwr9 --sha512 -o transformsplus.bc.opts-S_-O3_-mcpu_pwr9.ll",
             "client_bincmd":null
@@ -20973,6 +21103,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/723.llvm_r/run/run_base_refrate_memtrace.0000/llvm-opt_r_base.memtrace \\$tmpdir/application/cpu2026/benchspec/CPU/723.llvm_r/run/run_base_refrate_memtrace.0000/codegen.bc -S -O3 -mcpu=pwr9 --sha512 -o codegen.bc.opts-S_-O3_-mcpu_pwr9.ll",
             "client_bincmd":null
@@ -21152,6 +21283,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/727.cppcheck_r/run/run_base_refrate_memtrace.0000/cppcheck_r_base.memtrace --force \\$tmpdir/application/cpu2026/benchspec/CPU/727.cppcheck_r/run/run_base_refrate_memtrace.0000/738-diamond-record.cpp --checkers-report=738_report.txt --enable=all --output-file=738_bogey.txt --platform=unix64",
             "client_bincmd":null
@@ -21304,6 +21436,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/727.cppcheck_r/run/run_base_refrate_memtrace.0000/cppcheck_r_base.memtrace --force \\$tmpdir/application/cpu2026/benchspec/CPU/727.cppcheck_r/run/run_base_refrate_memtrace.0000/747-dealii-data_out_base.cc --checkers-report=747_report.txt --enable=all --output-file=747_bogey.txt --platform=unix64",
             "client_bincmd":null
@@ -21465,6 +21598,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/727.cppcheck_r/run/run_base_refrate_memtrace.0000/cppcheck_r_base.memtrace --force \\$tmpdir/application/cpu2026/benchspec/CPU/727.cppcheck_r/run/run_base_refrate_memtrace.0000/770-7z-SystemPage.cpp --checkers-report=770_report.txt --output-file=770_bogey.txt --platform=unix64",
             "client_bincmd":null
@@ -21635,6 +21769,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/729.abc_r/run/run_base_refrate_memtrace.0000/abc_r_base.memtrace -F \\$tmpdir/application/cpu2026/benchspec/CPU/729.abc_r/run/run_base_refrate_memtrace.0000/twoexact.in",
             "client_bincmd":null
@@ -21805,6 +21940,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/729.abc_r/run/run_base_refrate_memtrace.0000/abc_r_base.memtrace -F \\$tmpdir/application/cpu2026/benchspec/CPU/729.abc_r/run/run_base_refrate_memtrace.0000/beem6-fraig.in",
             "client_bincmd":null
@@ -21957,6 +22093,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/729.abc_r/run/run_base_refrate_memtrace.0000/abc_r_base.memtrace -F \\$tmpdir/application/cpu2026/benchspec/CPU/729.abc_r/run/run_base_refrate_memtrace.0000/mem_ctrl.in",
             "client_bincmd":null
@@ -22163,6 +22300,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/729.abc_r/run/run_base_refrate_memtrace.0000/abc_r_base.memtrace -F \\$tmpdir/application/cpu2026/benchspec/CPU/729.abc_r/run/run_base_refrate_memtrace.0000/vga_lcd_miter.in",
             "client_bincmd":null
@@ -22333,6 +22471,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/729.abc_r/run/run_base_refrate_memtrace.0000/abc_r_base.memtrace -F \\$tmpdir/application/cpu2026/benchspec/CPU/729.abc_r/run/run_base_refrate_memtrace.0000/mcml.in",
             "client_bincmd":null
@@ -22485,6 +22624,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/729.abc_r/run/run_base_refrate_memtrace.0000/abc_r_base.memtrace -F \\$tmpdir/application/cpu2026/benchspec/CPU/729.abc_r/run/run_base_refrate_memtrace.0000/des_system90.in",
             "client_bincmd":null
@@ -22664,6 +22804,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/734.vpr_r/run/run_base_refrate_memtrace.0000/vpr_base.memtrace \\$tmpdir/application/cpu2026/benchspec/CPU/734.vpr_r/run/run_base_refrate_memtrace.0000/stratixiv_arch.timing.xml \\$tmpdir/application/cpu2026/benchspec/CPU/734.vpr_r/run/run_base_refrate_memtrace.0000/JPEG_stratixiv_arch_timing.blif --RL_agent_placement off --place_algorithm bounding_box --max_criticality 0.0 --init_t 512 --alpha_t 0.75 --exit_t 1 --router_initial_timing all_critical --routing_failure_predictor off --route_chan_width 300 --max_router_iterations 20 --router_lookahead classic --initial_pres_fac 1.0 --pres_fac_mult 2.0 --astar_fac 1.5 --router_profiler_astar_fac 1.5 --seed 3 --sdc_file \\$tmpdir/application/cpu2026/benchspec/CPU/734.vpr_r/run/run_base_refrate_memtrace.0000/JPEG_stratixiv_arch_timing.sdc --pack_verbosity 0 --netlist_verbosity 0 --base_cost_type demand_only --inner_num 4 --read_initial_place_file \\$tmpdir/application/cpu2026/benchspec/CPU/734.vpr_r/run/run_base_refrate_memtrace.0000/ref_JPEG_stratixiv_arch_timing.init.place --place",
             "client_bincmd":null
@@ -22834,6 +22975,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/734.vpr_r/run/run_base_refrate_memtrace.0000/vpr_base.memtrace \\$tmpdir/application/cpu2026/benchspec/CPU/734.vpr_r/run/run_base_refrate_memtrace.0000/stratixiv_arch.timing.xml \\$tmpdir/application/cpu2026/benchspec/CPU/734.vpr_r/run/run_base_refrate_memtrace.0000/JPEG_stratixiv_arch_timing.blif --place_algorithm bounding_box --place_static_notiming_move_prob 50 25 25 --max_criticality 0.0 --router_initial_timing all_critical --routing_failure_predictor off --route_chan_width 300 --max_router_iterations 20 --router_lookahead classic --initial_pres_fac 1.0 --pres_fac_mult 2.0 --astar_fac 1.5 --router_profiler_astar_fac 1.5 --seed 3 --sdc_file \\$tmpdir/application/cpu2026/benchspec/CPU/734.vpr_r/run/run_base_refrate_memtrace.0000/JPEG_stratixiv_arch_timing.sdc --pack_verbosity 0 --netlist_verbosity 0 --base_cost_type demand_only --place_file \\$tmpdir/application/cpu2026/benchspec/CPU/734.vpr_r/run/run_base_refrate_memtrace.0000/ref_JPEG_stratixiv_arch_timing.place --analysis --route",
             "client_bincmd":null
@@ -23004,6 +23146,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/734.vpr_r/run/run_base_refrate_memtrace.0000/vpr_base.memtrace \\$tmpdir/application/cpu2026/benchspec/CPU/734.vpr_r/run/run_base_refrate_memtrace.0000/stratixiv_arch.timing.xml \\$tmpdir/application/cpu2026/benchspec/CPU/734.vpr_r/run/run_base_refrate_memtrace.0000/smithwaterman_stratixiv_arch_timing.blif --RL_agent_placement off --place_algorithm bounding_box --max_criticality 0.0 --init_t 512 --alpha_t 0.75 --exit_t 1 --router_initial_timing all_critical --routing_failure_predictor off --route_chan_width 300 --max_router_iterations 20 --router_lookahead classic --initial_pres_fac 1.0 --pres_fac_mult 2.0 --astar_fac 1.5 --router_profiler_astar_fac 1.5 --seed 3 --sdc_file \\$tmpdir/application/cpu2026/benchspec/CPU/734.vpr_r/run/run_base_refrate_memtrace.0000/smithwaterman_stratixiv_arch_timing.sdc --pack_verbosity 0 --netlist_verbosity 0 --base_cost_type demand_only --inner_num 1.8 --read_initial_place_file \\$tmpdir/application/cpu2026/benchspec/CPU/734.vpr_r/run/run_base_refrate_memtrace.0000/ref_smithwaterman_stratixiv_arch_timing.init.place --place",
             "client_bincmd":null
@@ -23138,6 +23281,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/734.vpr_r/run/run_base_refrate_memtrace.0000/vpr_base.memtrace \\$tmpdir/application/cpu2026/benchspec/CPU/734.vpr_r/run/run_base_refrate_memtrace.0000/stratixiv_arch.timing.xml \\$tmpdir/application/cpu2026/benchspec/CPU/734.vpr_r/run/run_base_refrate_memtrace.0000/smithwaterman_stratixiv_arch_timing.blif --place_algorithm bounding_box --place_static_notiming_move_prob 50 25 25 --max_criticality 0.0 --router_initial_timing all_critical --routing_failure_predictor off --route_chan_width 300 --max_router_iterations 20 --router_lookahead classic --initial_pres_fac 1.0 --pres_fac_mult 2.0 --astar_fac 1.5 --router_profiler_astar_fac 1.5 --seed 3 --sdc_file \\$tmpdir/application/cpu2026/benchspec/CPU/734.vpr_r/run/run_base_refrate_memtrace.0000/smithwaterman_stratixiv_arch_timing.sdc --pack_verbosity 0 --netlist_verbosity 0 --base_cost_type demand_only --place_file \\$tmpdir/application/cpu2026/benchspec/CPU/734.vpr_r/run/run_base_refrate_memtrace.0000/ref_smithwaterman_stratixiv_arch_timing.place --analysis --route",
             "client_bincmd":null
@@ -23290,6 +23434,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/735.gem5_r/run/run_base_refrate_memtrace.0000/gem5sim_base.memtrace --stats-file=run_riscv_boot.py_o3_10_--max-ticks_10_000_000_000.stats.txt \\$tmpdir/application/cpu2026/benchspec/CPU/735.gem5_r/run/run_base_refrate_memtrace.0000/run_riscv_boot.py o3 10 --max-ticks 10_000_000_000",
             "client_bincmd":null
@@ -23415,6 +23560,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/735.gem5_r/run/run_base_refrate_memtrace.0000/gem5sim_base.memtrace --stats-file=run_riscv_boot.py_timing_4_--max-ticks_20_000_000_000.stats.txt \\$tmpdir/application/cpu2026/benchspec/CPU/735.gem5_r/run/run_base_refrate_memtrace.0000/run_riscv_boot.py timing 4 --max-ticks 20_000_000_000",
             "client_bincmd":null
@@ -23513,6 +23659,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/735.gem5_r/run/run_base_refrate_memtrace.0000/gem5sim_base.memtrace --stats-file=synthetic_traffic.py_LinearGenerator_21.stats.txt \\$tmpdir/application/cpu2026/benchspec/CPU/735.gem5_r/run/run_base_refrate_memtrace.0000/synthetic_traffic.py LinearGenerator 21",
             "client_bincmd":null
@@ -23656,6 +23803,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/735.gem5_r/run/run_base_refrate_memtrace.0000/gem5sim_base.memtrace --stats-file=synthetic_traffic.py_LinearGenerator_74_--ruby.stats.txt \\$tmpdir/application/cpu2026/benchspec/CPU/735.gem5_r/run/run_base_refrate_memtrace.0000/synthetic_traffic.py LinearGenerator 74 --ruby",
             "client_bincmd":null
@@ -23844,6 +23992,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/750.sealcrypto_r/run/run_base_refrate_memtrace.0000/sealcrypto_r_base.memtrace refrate \\$tmpdir/application/cpu2026/benchspec/CPU/750.sealcrypto_r/run/run_base_refrate_memtrace.0000/ecuador_province_capitals_refrate.csv Galapagos",
             "client_bincmd":null
@@ -24032,6 +24181,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/753.ns3_r/run/run_base_refrate_memtrace.0000/ns3_r_base.memtrace mobile-scenario --simTimeMinutes=3 --RngSeed=1 --RngRun=1",
             "client_bincmd":null
@@ -24157,6 +24307,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/753.ns3_r/run/run_base_refrate_memtrace.0000/ns3_r_base.memtrace tcp-pacing --simulationEndTime=500 --useEcn=false --RngSeed=1 --RngRun=1",
             "client_bincmd":null
@@ -24309,6 +24460,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/753.ns3_r/run/run_base_refrate_memtrace.0000/ns3_r_base.memtrace lena-radio-link-failure --numberOfEnbs=2 --interSiteDistance=800 --simTime=200 --RngSeed=1 --RngRun=1",
             "client_bincmd":null
@@ -24452,6 +24604,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/753.ns3_r/run/run_base_refrate_memtrace.0000/ns3_r_base.memtrace dctcp-example --enableSwitchEcn=true --flowStartupWindow=0.4 --convergenceTime=0.4 --measurementWindow=0.4 --RngSeed=1 --RngRun=1",
             "client_bincmd":null
@@ -24631,6 +24784,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/753.ns3_r/run/run_base_refrate_memtrace.0000/ns3_r_base.memtrace wifi-mixed-network --isUdp=0 --payloadSize=3072 --simulationTime=25 --RngSeed=1 --RngRun=1",
             "client_bincmd":null
@@ -24783,6 +24937,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/753.ns3_r/run/run_base_refrate_memtrace.0000/ns3_r_base.memtrace wifi-eht-network --simulationTime=0.2 --frequency=5 --useRts=1 --minExpectedThroughput=6 --maxExpectedThroughput=547 --RngSeed=1 --RngRun=1",
             "client_bincmd":null
@@ -24953,6 +25108,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/777.zstd_r/run/run_base_refrate_memtrace.0000/zstd_base.memtrace -b3 -e3 --verbose -i40 \\$tmpdir/application/cpu2026/benchspec/CPU/777.zstd_r/run/run_base_refrate_memtrace.0000/cld.tar",
             "client_bincmd":null
@@ -25141,6 +25297,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/777.zstd_r/run/run_base_refrate_memtrace.0000/zstd_base.memtrace -b5 -e5 --verbose -i25 \\$tmpdir/application/cpu2026/benchspec/CPU/777.zstd_r/run/run_base_refrate_memtrace.0000/cld.tar",
             "client_bincmd":null
@@ -25293,6 +25450,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/777.zstd_r/run/run_base_refrate_memtrace.0000/zstd_base.memtrace -b7 -e7 --verbose -i12 \\$tmpdir/application/cpu2026/benchspec/CPU/777.zstd_r/run/run_base_refrate_memtrace.0000/cld.tar",
             "client_bincmd":null
@@ -25463,6 +25621,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/777.zstd_r/run/run_base_refrate_memtrace.0000/zstd_base.memtrace -b10 -e10 --verbose -i6 \\$tmpdir/application/cpu2026/benchspec/CPU/777.zstd_r/run/run_base_refrate_memtrace.0000/cld.tar",
             "client_bincmd":null
@@ -25660,6 +25819,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/777.zstd_r/run/run_base_refrate_memtrace.0000/zstd_base.memtrace -b14 -e14 --verbose -i4 \\$tmpdir/application/cpu2026/benchspec/CPU/777.zstd_r/run/run_base_refrate_memtrace.0000/cld.tar",
             "client_bincmd":null
@@ -25857,6 +26017,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/777.zstd_r/run/run_base_refrate_memtrace.0000/zstd_base.memtrace -b16 -e16 --verbose -i1 \\$tmpdir/application/cpu2026/benchspec/CPU/777.zstd_r/run/run_base_refrate_memtrace.0000/cld.tar",
             "client_bincmd":null
@@ -26027,6 +26188,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/777.zstd_r/run/run_base_refrate_memtrace.0000/zstd_base.memtrace -b18 -e18 --verbose -i1 \\$tmpdir/application/cpu2026/benchspec/CPU/777.zstd_r/run/run_base_refrate_memtrace.0000/cld.tar",
             "client_bincmd":null
@@ -26224,6 +26386,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/777.zstd_r/run/run_base_refrate_memtrace.0000/zstd_base.memtrace -b19 -e19 --verbose -i1 \\$tmpdir/application/cpu2026/benchspec/CPU/777.zstd_r/run/run_base_refrate_memtrace.0000/cld.tar",
             "client_bincmd":null
@@ -26379,6 +26542,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/709.cactus_r/run/run_base_refrate_memtrace.0000/cactus_base.memtrace \\$tmpdir/application/cpu2026/benchspec/CPU/709.cactus_r/run/run_base_refrate_memtrace.0000/ShiftedGaugeWave.par",
             "client_bincmd":null
@@ -26513,6 +26677,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/722.palm_r/run/run_base_refrate_memtrace.0000/palm_r_base.memtrace < \\$tmpdir/application/cpu2026/benchspec/CPU/722.palm_r/run/run_base_refrate_memtrace.0000/runfile_atmos",
             "client_bincmd":null
@@ -26710,6 +26875,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/731.astcenc_r/run/run_base_refrate_memtrace.0000/astcenc_r_base.memtrace \\$tmpdir/application/cpu2026/benchspec/CPU/731.astcenc_r/run/run_base_refrate_memtrace.0000/ref-inputs-linear.txt",
             "client_bincmd":null
@@ -26889,6 +27055,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/731.astcenc_r/run/run_base_refrate_memtrace.0000/astcenc_r_base.memtrace \\$tmpdir/application/cpu2026/benchspec/CPU/731.astcenc_r/run/run_base_refrate_memtrace.0000/ref-inputs-hdr.txt",
             "client_bincmd":null
@@ -27041,6 +27208,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/731.astcenc_r/run/run_base_refrate_memtrace.0000/astcenc_r_base.memtrace \\$tmpdir/application/cpu2026/benchspec/CPU/731.astcenc_r/run/run_base_refrate_memtrace.0000/ref-inputs-precision.txt",
             "client_bincmd":null
@@ -27184,6 +27352,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/736.ocio_r/run/run_base_refrate_memtrace.0000/ocioperf_base.memtrace --spec-validation-offset 101 --spec-validation-stride 17 --spec-validation-pixels 131 --bitdepths ui16 ui16 --iter 100 --test -1 --transform \\$tmpdir/application/cpu2026/benchspec/CPU/736.ocio_r/run/run_base_refrate_memtrace.0000/ctf/lut1d_halfdom.ctf",
             "client_bincmd":null
@@ -27345,6 +27514,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/736.ocio_r/run/run_base_refrate_memtrace.0000/ocioperf_base.memtrace --spec-validation-offset 202 --spec-validation-stride 19 --spec-validation-pixels 132 --bitdepths ui16 f32 --iter 200 --8kres --test 0 --transform \\$tmpdir/application/cpu2026/benchspec/CPU/736.ocio_r/run/run_base_refrate_memtrace.0000/ctf/mntr_srgb_identity.ctf",
             "client_bincmd":null
@@ -27416,6 +27586,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/736.ocio_r/run/run_base_refrate_memtrace.0000/ocioperf_base.memtrace --spec-validation-offset 303 --spec-validation-stride 23 --spec-validation-pixels 133 --bitdepths f32 f32 --iter 20 --8kres --test -1 --transform \\$tmpdir/application/cpu2026/benchspec/CPU/736.ocio_r/run/run_base_refrate_memtrace.0000/clf/aces_to_video_with_look.clf",
             "client_bincmd":null
@@ -27559,6 +27730,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/736.ocio_r/run/run_base_refrate_memtrace.0000/ocioperf_base.memtrace --spec-validation-offset 404 --spec-validation-stride 29 --spec-validation-pixels 134 --bitdepths f32 f32 --iter 25 --test -1 --transform \\$tmpdir/application/cpu2026/benchspec/CPU/736.ocio_r/run/run_base_refrate_memtrace.0000/clf/heavy_transform.clf",
             "client_bincmd":null
@@ -27693,6 +27865,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/737.gmsh_r/run/run_base_refrate_memtrace.0000/gmsh_r_base.memtrace -option \\$tmpdir/application/cpu2026/benchspec/CPU/737.gmsh_r/run/run_base_refrate_memtrace.0000/gmsh.opts -nt 0 choi.geo",
             "client_bincmd":null
@@ -27863,6 +28036,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/737.gmsh_r/run/run_base_refrate_memtrace.0000/gmsh_r_base.memtrace -option \\$tmpdir/application/cpu2026/benchspec/CPU/737.gmsh_r/run/run_base_refrate_memtrace.0000/gmsh.opts -nt 0 mediterranean.geo",
             "client_bincmd":null
@@ -28033,6 +28207,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/737.gmsh_r/run/run_base_refrate_memtrace.0000/gmsh_r_base.memtrace -option \\$tmpdir/application/cpu2026/benchspec/CPU/737.gmsh_r/run/run_base_refrate_memtrace.0000/gmsh.opts -nt 0 projection.geo",
             "client_bincmd":null
@@ -28185,6 +28360,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/737.gmsh_r/run/run_base_refrate_memtrace.0000/gmsh_r_base.memtrace -option \\$tmpdir/application/cpu2026/benchspec/CPU/737.gmsh_r/run/run_base_refrate_memtrace.0000/gmsh.opts -nt 0 gasdis.geo",
             "client_bincmd":null
@@ -28337,6 +28513,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/737.gmsh_r/run/run_base_refrate_memtrace.0000/gmsh_r_base.memtrace -option \\$tmpdir/application/cpu2026/benchspec/CPU/737.gmsh_r/run/run_base_refrate_memtrace.0000/gmsh.opts -nt 0 Torus.geo",
             "client_bincmd":null
@@ -28507,6 +28684,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/737.gmsh_r/run/run_base_refrate_memtrace.0000/gmsh_r_base.memtrace -option \\$tmpdir/application/cpu2026/benchspec/CPU/737.gmsh_r/run/run_base_refrate_memtrace.0000/gmsh.opts -nt 0 spec.geo -clscale 0.175 -algo del2d -algo hxt",
             "client_bincmd":null
@@ -28677,6 +28855,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/737.gmsh_r/run/run_base_refrate_memtrace.0000/gmsh_r_base.memtrace -option \\$tmpdir/application/cpu2026/benchspec/CPU/737.gmsh_r/run/run_base_refrate_memtrace.0000/gmsh.opts -nt 0 p19.geo",
             "client_bincmd":null
@@ -28856,6 +29035,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/748.flightdm_r/run/run_base_refrate_memtrace.0000/JSBSim_base.memtrace --nohighlight \\$tmpdir/application/cpu2026/benchspec/CPU/748.flightdm_r/run/run_base_refrate_memtrace.0000/scripts/weather-balloon2.xml",
             "client_bincmd":null
@@ -29008,6 +29188,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/748.flightdm_r/run/run_base_refrate_memtrace.0000/JSBSim_base.memtrace --nohighlight \\$tmpdir/application/cpu2026/benchspec/CPU/748.flightdm_r/run/run_base_refrate_memtrace.0000/scripts/B747_script1.xml",
             "client_bincmd":null
@@ -29124,6 +29305,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/748.flightdm_r/run/run_base_refrate_memtrace.0000/JSBSim_base.memtrace --nohighlight \\$tmpdir/application/cpu2026/benchspec/CPU/748.flightdm_r/run/run_base_refrate_memtrace.0000/scripts/x153.xml",
             "client_bincmd":null
@@ -29321,6 +29503,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/748.flightdm_r/run/run_base_refrate_memtrace.0000/JSBSim_base.memtrace --nohighlight \\$tmpdir/application/cpu2026/benchspec/CPU/748.flightdm_r/run/run_base_refrate_memtrace.0000/scripts/c3104.xml",
             "client_bincmd":null
@@ -29482,6 +29665,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/748.flightdm_r/run/run_base_refrate_memtrace.0000/JSBSim_base.memtrace --nohighlight \\$tmpdir/application/cpu2026/benchspec/CPU/748.flightdm_r/run/run_base_refrate_memtrace.0000/scripts/ah1s_flight_test.xml",
             "client_bincmd":null
@@ -29607,6 +29791,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/748.flightdm_r/run/run_base_refrate_memtrace.0000/JSBSim_base.memtrace --nohighlight \\$tmpdir/application/cpu2026/benchspec/CPU/748.flightdm_r/run/run_base_refrate_memtrace.0000/scripts/ball_orbit_g_torque.xml",
             "client_bincmd":null
@@ -29804,6 +29989,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/748.flightdm_r/run/run_base_refrate_memtrace.0000/JSBSim_base.memtrace --nohighlight \\$tmpdir/application/cpu2026/benchspec/CPU/748.flightdm_r/run/run_base_refrate_memtrace.0000/scripts/ball_orbit_g_torque2.xml",
             "client_bincmd":null
@@ -29974,6 +30160,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/748.flightdm_r/run/run_base_refrate_memtrace.0000/JSBSim_base.memtrace --nohighlight \\$tmpdir/application/cpu2026/benchspec/CPU/748.flightdm_r/run/run_base_refrate_memtrace.0000/scripts/ball_orbit.xml",
             "client_bincmd":null
@@ -30144,6 +30331,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/749.fotonik3d_r/run/run_base_refrate_memtrace.0000/fotonik3d_r_base.memtrace",
             "client_bincmd":null
@@ -30332,6 +30520,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/765.roms_r/run/run_base_refrate_memtrace.0000/roms_r_base.memtrace < \\$tmpdir/application/cpu2026/benchspec/CPU/765.roms_r/run/run_base_refrate_memtrace.0000/roms_benchmark2.in.x",
             "client_bincmd":null
@@ -30547,6 +30736,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/766.femflow_r/run/run_base_refrate_memtrace.0000/femflow_r_base.memtrace \\$tmpdir/application/cpu2026/benchspec/CPU/766.femflow_r/run/run_base_refrate_memtrace.0000/refrate.prm",
             "client_bincmd":null
@@ -30735,6 +30925,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/767.nest_r/run/run_base_refrate_memtrace.0000/nest_r_base.memtrace \\$tmpdir/application/cpu2026/benchspec/CPU/767.nest_r/run/run_base_refrate_memtrace.0000/cuba_stdp.sli",
             "client_bincmd":null
@@ -30923,6 +31114,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/767.nest_r/run/run_base_refrate_memtrace.0000/nest_r_base.memtrace \\$tmpdir/application/cpu2026/benchspec/CPU/767.nest_r/run/run_base_refrate_memtrace.0000/structural_plasticity_benchmark.sli",
             "client_bincmd":null
@@ -31102,6 +31294,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/767.nest_r/run/run_base_refrate_memtrace.0000/nest_r_base.memtrace \\$tmpdir/application/cpu2026/benchspec/CPU/767.nest_r/run/run_base_refrate_memtrace.0000/ArtificialSynchrony.sli",
             "client_bincmd":null
@@ -31245,6 +31438,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/772.marian_r/run/run_base_refrate_memtrace.0000/marian-decoder_base.memtrace --cpu-threads 1 -m \\$tmpdir/application/cpu2026/benchspec/CPU/772.marian_r/run/run_base_refrate_memtrace.0000/model.alphas.npz -v \\$tmpdir/application/cpu2026/benchspec/CPU/772.marian_r/run/run_base_refrate_memtrace.0000/vocab.spm \\$tmpdir/application/cpu2026/benchspec/CPU/772.marian_r/run/run_base_refrate_memtrace.0000/vocab.spm --beam-size 1 --mini-batch 32 --maxi-batch 100 --maxi-batch-sort src -w 512 --skip-cost --gemm-type intgemm8 --intgemm-options precomputed-alpha standard-only --quiet --quiet-translation -i \\$tmpdir/application/cpu2026/benchspec/CPU/772.marian_r/run/run_base_refrate_memtrace.0000/TildeMODEL-spec.en --log TildeMODEL-spec.log --log-level off -o TildeMODEL-spec.out",
             "client_bincmd":null
@@ -31433,6 +31627,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_COPY_LOCAL_RUNDIR=1",
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/772.marian_r/run/run_base_refrate_memtrace.0000/marian-decoder_base.memtrace --cpu-threads 1 -m \\$tmpdir/application/cpu2026/benchspec/CPU/772.marian_r/run/run_base_refrate_memtrace.0000/model.alphas.npz -v \\$tmpdir/application/cpu2026/benchspec/CPU/772.marian_r/run/run_base_refrate_memtrace.0000/vocab.spm \\$tmpdir/application/cpu2026/benchspec/CPU/772.marian_r/run/run_base_refrate_memtrace.0000/vocab.spm --beam-size 1 --mini-batch 32 --maxi-batch 100 --maxi-batch-sort src -w 512 --skip-cost --gemm-type intgemm8 --intgemm-options precomputed-alpha standard-only --quiet --quiet-translation -i \\$tmpdir/application/cpu2026/benchspec/CPU/772.marian_r/run/run_base_refrate_memtrace.0000/EuroPat-spec.en --log EuroPat-spec.log --log-level off -o EuroPat-spec.out",
             "client_bincmd":null
@@ -31612,6 +31807,7 @@
           "exec":{
             "image_name":"spec2026",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/application/cpu2026/benchspec/CPU/782.lbm_r/run/run_base_refrate_memtrace.0000/lbm_r_base.memtrace 900 reference.dat 0 0 \\$tmpdir/application/cpu2026/benchspec/CPU/782.lbm_r/run/run_base_refrate_memtrace.0000/200_200_130_ldc.of",
             "client_bincmd":null
@@ -31734,6 +31930,7 @@
           "exec":{
             "image_name":"geekbench",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/Geekbench-6.3.0-Linux/geekbench6 --single-core --no-upload --section 1 --workload 101",
             "client_bincmd":null
@@ -32155,6 +32352,7 @@
           "exec":{
             "image_name":"geekbench",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/Geekbench-6.3.0-Linux/geekbench6 --single-core --no-upload --section 1 --workload 102",
             "client_bincmd":null
@@ -32345,6 +32543,7 @@
           "exec":{
             "image_name":"geekbench",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/Geekbench-6.3.0-Linux/geekbench6 --single-core --no-upload --section 1 --workload 103",
             "client_bincmd":null
@@ -32513,6 +32712,7 @@
           "exec":{
             "image_name":"geekbench",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/Geekbench-6.3.0-Linux/geekbench6 --single-core --no-upload --section 1 --workload 105",
             "client_bincmd":null
@@ -32978,6 +33178,7 @@
           "exec":{
             "image_name":"geekbench",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/Geekbench-6.3.0-Linux/geekbench6 --single-core --no-upload --section 1 --workload 201",
             "client_bincmd":null
@@ -33113,6 +33314,7 @@
           "exec":{
             "image_name":"geekbench",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/Geekbench-6.3.0-Linux/geekbench6 --single-core --no-upload --section 1 --workload 202",
             "client_bincmd":null
@@ -33479,6 +33681,7 @@
           "exec":{
             "image_name":"geekbench",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/Geekbench-6.3.0-Linux/geekbench6 --single-core --no-upload --section 1 --workload 203",
             "client_bincmd":null
@@ -33955,6 +34158,7 @@
           "exec":{
             "image_name":"geekbench",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/Geekbench-6.3.0-Linux/geekbench6 --single-core --no-upload --section 1 --workload 301",
             "client_bincmd":null
@@ -34222,6 +34426,7 @@
           "exec":{
             "image_name":"geekbench",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/Geekbench-6.3.0-Linux/geekbench6 --single-core --no-upload --section 1 --workload 302",
             "client_bincmd":null
@@ -34621,6 +34826,7 @@
           "exec":{
             "image_name":"geekbench",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/Geekbench-6.3.0-Linux/geekbench6 --single-core --no-upload --section 1 --workload 401",
             "client_bincmd":null
@@ -34932,6 +35138,7 @@
           "exec":{
             "image_name":"geekbench",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/Geekbench-6.3.0-Linux/geekbench6 --single-core --no-upload --section 1 --workload 404",
             "client_bincmd":null
@@ -35276,6 +35483,7 @@
           "exec":{
             "image_name":"geekbench",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/Geekbench-6.3.0-Linux/geekbench6 --single-core --no-upload --section 1 --workload 501",
             "client_bincmd":null
@@ -35543,6 +35751,7 @@
           "exec":{
             "image_name":"geekbench",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/Geekbench-6.3.0-Linux/geekbench6 --single-core --no-upload --section 1 --workload 502",
             "client_bincmd":null
@@ -35958,6 +36167,7 @@
           "exec":{
             "image_name":"dcperf",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/DCPerf/benchmarks/wdl_bench/fibers_fibers_benchmark",
             "client_bincmd":null
@@ -36050,6 +36260,7 @@
           "exec":{
             "image_name":"dcperf",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/DCPerf/benchmarks/wdl_bench/random_benchmark",
             "client_bincmd":null
@@ -36135,6 +36346,7 @@
           "exec":{
             "image_name":"dcperf",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":null,
             "client_bincmd":null
@@ -36213,6 +36425,7 @@
           "exec":{
             "image_name":"dcperf",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":null,
             "client_bincmd":null
@@ -36702,6 +36915,7 @@
           "exec":{
             "image_name":"autoware",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/autoware/lane_detector/build/lane_detector/lane_detector_exec",
             "client_bincmd":null
@@ -37327,6 +37541,7 @@
           "exec":{
             "image_name":"autoware",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/autoware/my_yabloc_pose_call_pkg/build/my_yabloc_pose_call_pkg/call_yabloc_pose",
             "client_bincmd":null
@@ -37952,6 +38167,7 @@
           "exec":{
             "image_name":"autoware",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/autoware/crosswalk_velocity/build/crosswalk_velocity/crosswalk_test_exec",
             "client_bincmd":null
@@ -38577,6 +38793,7 @@
           "exec":{
             "image_name":"autoware",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/autoware/mpc_controller_test/build/mpc_controller_test/mpc_controller_exec",
             "client_bincmd":null
@@ -39202,6 +39419,7 @@
           "exec":{
             "image_name":"autoware",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/autoware/pid_longitudinal_controller_test/build/pid_longitudinal_controller_test/pid_longitudinal_controller_test",
             "client_bincmd":null
@@ -39827,6 +40045,7 @@
           "exec":{
             "image_name":"autoware",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/autoware/lane_change/build/lane_change/lane_change_exec",
             "client_bincmd":null
@@ -40452,6 +40671,7 @@
           "exec":{
             "image_name":"autoware",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/autoware/control_validator_full_test/build/control_validator_full_test/control_validator_full_test",
             "client_bincmd":null
@@ -41077,6 +41297,7 @@
           "exec":{
             "image_name":"autoware",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/autoware/path_optimizer/build/path_optimizer/path_optimizer_exec",
             "client_bincmd":null
@@ -41702,6 +41923,7 @@
           "exec":{
             "image_name":"autoware",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/autoware/euclidean_cluster/build/euclidean_cluster/cluster_test_exec",
             "client_bincmd":null
@@ -42330,6 +42552,7 @@
           "prioritized_mode":"exec",
           "exec":{
             "image_name":"dacapo",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"java -Djava.compiler=NONE -jar \\$tmpdir/dacapo-23.11-chopin.jar jme -n 1 -t 1",
             "client_bincmd":null
@@ -42344,6 +42567,7 @@
           "prioritized_mode":"exec",
           "exec":{
             "image_name":"dacapo",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"java -Djava.compiler=NONE -jar \\$tmpdir/dacapo-23.11-chopin.jar biojava -n 1 -t 1",
             "client_bincmd":null
@@ -42358,6 +42582,7 @@
           "prioritized_mode":"exec",
           "exec":{
             "image_name":"dacapo",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"java -Djava.compiler=NONE -jar \\$tmpdir/dacapo-23.11-chopin.jar luindex -n 1 -t 1",
             "client_bincmd":null
@@ -42372,6 +42597,7 @@
           "prioritized_mode":"exec",
           "exec":{
             "image_name":"solr",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"java -server -Xms14g -Xmx14g -XX:+UseG1GC -XX:+PerfDisableSharedMem -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=250 -XX:+UseLargePages -XX:+AlwaysPreTouch -XX:+ExplicitGCInvokesConcurrent -Xlog:gc\\*:file=/usr/src/solr-9.1.1/server/logs/solr_gc.log:time\\,uptime:filecount=9\\,filesize=20M -Dsolr.jetty.inetaccess.includes= -Dsolr.jetty.inetaccess.excludes= -DzkClientTimeout=30000 -DzkRun -Dsolr.log.dir=/usr/src/solr-9.1.1/server/logs -Djetty.port=8983 -DSTOP.PORT=7983 -DSTOP.KEY=solrrocks -Duser.timezone=UTC -XX:-OmitStackTraceInFastThrow -XX:OnOutOfMemoryError=/usr/src/solr-9.1.1/bin/oom_solr.sh\\ 8983\\ /usr/src/solr-9.1.1/server/logs -Djetty.home=/usr/src/solr-9.1.1/server -Dsolr.solr.home=/usr/src/solr_cores -Dsolr.data.home= -Dsolr.install.dir=/usr/src/solr-9.1.1 -Dsolr.default.confdir=/usr/src/solr-9.1.1/server/solr/configsets/_default/conf -Dsolr.jetty.host=0.0.0.0 -Xss256k -XX:CompileCommand=exclude\\,com.github.benmanes.caffeine.cache.BoundedLocalCache::put -Djava.security.manager -Djava.security.policy=/usr/src/solr-9.1.1/server/etc/security.policy -Djava.security.properties=/usr/src/solr-9.1.1/server/etc/security.properties -Dsolr.internal.network.permission=\\* -DdisableAdminUI=false -jar /usr/src/solr-9.1.1/server/start.jar --module=http --module=requestlog --module=gzip",
             "client_bincmd":null
@@ -42388,6 +42614,7 @@
           "prioritized_mode":"exec",
           "exec":{
             "image_name":"fleetbench",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/.cache/bazel/_bazel_root/107a4c1ce14e7747be85d98e8915ea0d/execroot/com_google_fleetbench/bazel-out/k8-opt-clang/bin/fleetbench/compression/compression_benchmark",
             "client_bincmd":null
@@ -42399,6 +42626,7 @@
           "prioritized_mode":"exec",
           "exec":{
             "image_name":"fleetbench",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/.cache/bazel/_bazel_root/107a4c1ce14e7747be85d98e8915ea0d/execroot/com_google_fleetbench/bazel-out/k8-opt-clang/bin/fleetbench/hashing/hashing_benchmark",
             "client_bincmd":null
@@ -42410,6 +42638,7 @@
           "prioritized_mode":"exec",
           "exec":{
             "image_name":"fleetbench",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/.cache/bazel/_bazel_root/107a4c1ce14e7747be85d98e8915ea0d/execroot/com_google_fleetbench/bazel-out/k8-opt-clang/bin/fleetbench/libc/mem_benchmark",
             "client_bincmd":null
@@ -42421,6 +42650,7 @@
           "prioritized_mode":"exec",
           "exec":{
             "image_name":"fleetbench",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/.cache/bazel/_bazel_root/107a4c1ce14e7747be85d98e8915ea0d/execroot/com_google_fleetbench/bazel-out/k8-opt-clang/bin/fleetbench/proto/proto_benchmark",
             "client_bincmd":null
@@ -42432,6 +42662,7 @@
           "prioritized_mode":"exec",
           "exec":{
             "image_name":"fleetbench",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/.cache/bazel/_bazel_root/107a4c1ce14e7747be85d98e8915ea0d/execroot/com_google_fleetbench/bazel-out/k8-opt-clang/bin/fleetbench/swissmap/cold_swissmap_benchmark",
             "client_bincmd":null
@@ -42443,6 +42674,7 @@
           "prioritized_mode":"exec",
           "exec":{
             "image_name":"fleetbench",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/.cache/bazel/_bazel_root/107a4c1ce14e7747be85d98e8915ea0d/execroot/com_google_fleetbench/bazel-out/k8-opt-clang/bin/fleetbench/swissmap/hot_swissmap_benchmark",
             "client_bincmd":null
@@ -42454,6 +42686,7 @@
           "prioritized_mode":"exec",
           "exec":{
             "image_name":"fleetbench",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/.cache/bazel/_bazel_root/107a4c1ce14e7747be85d98e8915ea0d/execroot/com_google_fleetbench/bazel-out/k8-opt-clang/bin/fleetbench/tcmalloc/empirical_driver",
             "client_bincmd":null
@@ -42470,6 +42703,7 @@
           "prioritized_mode":"exec",
           "exec":{
             "image_name":"mongo-perf",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"/usr/bin/mongod --config /etc/mongod.conf",
             "client_bincmd":"python3 \\$tmpdir/mongo-perf/benchrun.py -f \\$tmpdir/mongo-perf/testcases/dv_insert.js -t 1"
@@ -42493,6 +42727,7 @@
           "prioritized_mode":"exec",
           "exec":{
             "image_name":"mongo-perf",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"/usr/bin/mongod --config /etc/mongod.conf",
             "client_bincmd":"python3 \\$tmpdir/mongo-perf/benchrun.py -f \\$tmpdir/mongo-perf/testcases/dv_update.js -t 1"
@@ -42516,6 +42751,7 @@
           "prioritized_mode":"exec",
           "exec":{
             "image_name":"mongo-perf",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"/usr/bin/mongod --config /etc/mongod.conf",
             "client_bincmd":"python3 \\$tmpdir/mongo-perf/benchrun.py -f \\$tmpdir/mongo-perf/testcases/long_multi_update.js -t 1"
@@ -42539,6 +42775,7 @@
           "prioritized_mode":"exec",
           "exec":{
             "image_name":"mongo-perf",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"/usr/bin/mongod --config /etc/mongod.conf",
             "client_bincmd":"python3 \\$tmpdir/mongo-perf/benchrun.py -f \\$tmpdir/mongo-perf/testcases/simple_insert.js -t 1"
@@ -42562,6 +42799,7 @@
           "prioritized_mode":"exec",
           "exec":{
             "image_name":"mongo-perf",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"/usr/bin/mongod --config /etc/mongod.conf",
             "client_bincmd":"python3 \\$tmpdir/mongo-perf/benchrun.py -f \\$tmpdir/mongo-perf/testcases/simple_multi_update.js -t 1"
@@ -42585,6 +42823,7 @@
           "prioritized_mode":"exec",
           "exec":{
             "image_name":"mongo-perf",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"/usr/bin/mongod --config /etc/mongod.conf",
             "client_bincmd":"python3 \\$tmpdir/mongo-perf/benchrun.py -f \\$tmpdir/mongo-perf/testcases/simple_update.js -t 1"
@@ -42608,6 +42847,7 @@
           "prioritized_mode":"exec",
           "exec":{
             "image_name":"mongo-perf",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"/usr/bin/mongod --config /etc/mongod.conf",
             "client_bincmd":"python3 \\$tmpdir/mongo-perf/benchrun.py -f \\$tmpdir/mongo-perf/testcases/wildcard_index_insert.js -t 1"
@@ -42631,6 +42871,7 @@
           "prioritized_mode":"exec",
           "exec":{
             "image_name":"mongo-perf",
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"/usr/bin/mongod --config /etc/mongod.conf",
             "client_bincmd":"python3 \\$tmpdir/mongo-perf/benchrun.py -f \\$tmpdir/mongo-perf/testcases/wildcard_index_query.js -t 1"
@@ -42663,6 +42904,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/bfs -f \\$tmpdir/application/gapbs/graphs/road.sg -n64",
             "client_bincmd":null
@@ -42728,6 +42970,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/bfs -f \\$tmpdir/application/gapbs/graphs/twitter.sg -n64",
             "client_bincmd":null
@@ -42809,6 +43052,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/bfs -f \\$tmpdir/application/gapbs/graphs/web.sg -n64",
             "client_bincmd":null
@@ -42890,6 +43134,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/bfs -f \\$tmpdir/application/gapbs/graphs/kron.sg -n64",
             "client_bincmd":null
@@ -42971,6 +43216,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/bfs -f \\$tmpdir/application/gapbs/graphs/urand.sg -n64",
             "client_bincmd":null
@@ -43055,6 +43301,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/tc -f \\$tmpdir/application/gapbs/graphs/urandU.sg -n3",
             "client_bincmd":null
@@ -43120,6 +43367,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/tc -f \\$tmpdir/application/gapbs/graphs/webU.sg -n3",
             "client_bincmd":null
@@ -43201,6 +43449,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/tc -f \\$tmpdir/application/gapbs/graphs/twitterU.sg -n3",
             "client_bincmd":null
@@ -43282,6 +43531,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/tc -f \\$tmpdir/application/gapbs/graphs/kronU.sg -n3",
             "client_bincmd":null
@@ -43371,6 +43621,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/tc -f \\$tmpdir/application/gapbs/graphs/roadU.sg -n3",
             "client_bincmd":null
@@ -43439,6 +43690,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/cc -f \\$tmpdir/application/gapbs/graphs/twitter.sg -n16",
             "client_bincmd":null
@@ -43536,6 +43788,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/cc -f \\$tmpdir/application/gapbs/graphs/kron.sg -n16",
             "client_bincmd":null
@@ -43609,6 +43862,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/cc -f \\$tmpdir/application/gapbs/graphs/web.sg -n16",
             "client_bincmd":null
@@ -43690,6 +43944,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/cc -f \\$tmpdir/application/gapbs/graphs/urand.sg -n16",
             "client_bincmd":null
@@ -43779,6 +44034,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/cc -f \\$tmpdir/application/gapbs/graphs/road.sg -n16",
             "client_bincmd":null
@@ -43871,6 +44127,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/bc -f \\$tmpdir/application/gapbs/graphs/road.sg -i4 -n16",
             "client_bincmd":null
@@ -43920,6 +44177,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/bc -f \\$tmpdir/application/gapbs/graphs/twitter.sg -i4 -n16",
             "client_bincmd":null
@@ -44001,6 +44259,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/bc -f \\$tmpdir/application/gapbs/graphs/web.sg -i4 -n16",
             "client_bincmd":null
@@ -44074,6 +44333,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/bc -f \\$tmpdir/application/gapbs/graphs/urand.sg -i4 -n16",
             "client_bincmd":null
@@ -44139,6 +44399,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/bc -f \\$tmpdir/application/gapbs/graphs/kron.sg -i4 -n16",
             "client_bincmd":null
@@ -44231,6 +44492,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/pr -f \\$tmpdir/application/gapbs/graphs/road.sg -i1000 -t1e-4 -n16",
             "client_bincmd":null
@@ -44280,6 +44542,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/pr -f \\$tmpdir/application/gapbs/graphs/kron.sg -i1000 -t1e-4 -n16",
             "client_bincmd":null
@@ -44337,6 +44600,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/pr -f \\$tmpdir/application/gapbs/graphs/urand.sg -i1000 -t1e-4 -n16",
             "client_bincmd":null
@@ -44394,6 +44658,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/pr -f \\$tmpdir/application/gapbs/graphs/twitter.sg -i1000 -t1e-4 -n16",
             "client_bincmd":null
@@ -44467,6 +44732,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/pr -f \\$tmpdir/application/gapbs/graphs/web.sg -i1000 -t1e-4 -n16",
             "client_bincmd":null
@@ -44551,6 +44817,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/sssp -f \\$tmpdir/application/gapbs/graphs/road.wsg -n64 -d50000",
             "client_bincmd":null
@@ -44624,6 +44891,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/sssp -f \\$tmpdir/application/gapbs/graphs/twitter.wsg -n64 -d2",
             "client_bincmd":null
@@ -44713,6 +44981,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/sssp -f \\$tmpdir/application/gapbs/graphs/web.wsg -n64 -d2",
             "client_bincmd":null
@@ -44794,6 +45063,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/sssp -f \\$tmpdir/application/gapbs/graphs/kron.wsg -n64 -d2",
             "client_bincmd":null
@@ -44875,6 +45145,7 @@
           "exec":{
             "image_name":"gapbs",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":null,
             "binary_cmd":"\\$tmpdir/gapbs/sssp -f \\$tmpdir/application/gapbs/graphs/urand.wsg -n64 -d2",
             "client_bincmd":null
@@ -44969,6 +45240,7 @@
           "exec":{
             "image_name":"agentcpu",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"AGENT_MOCK_REPLAY_KEY=langchain_n2_287e338_1 AGENT_MOCK_REPLAY_ROOT=/tmp_home/agentcpu-bench/bundles/api PYTHONHASHSEED=0 AGENT_DETERMINISTIC_TRANSPORT=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 LITELLM_LOCAL_MODEL_COST_MAP=True GLIBC_TUNABLES=glibc.cpu.hwcaps=-AVX512F,-AVX512BW,-AVX512DQ,-AVX512VL OPENBLAS_CORETYPE=HASWELL",
             "binary_cmd":"python3 -m agentcpu langchain --agentic-mode --tool-backend appworld --appworld-task 287e338_1 --task-id trace --seed 42 --context-size short --iterations 2 --trace-output /tmp/agent_trace.json --summary-output /tmp/agent_summary.json",
             "client_bincmd":null
@@ -45203,6 +45475,7 @@
           "exec":{
             "image_name":"agentcpu",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_MAIN_SHARD_GLOB=drmemtrace.python3.10.* AGENT_MOCK_REPLAY_KEY=langchain_n2_287e338_1 AGENT_MOCK_REPLAY_ROOT=/tmp_home/agentcpu-bench/bundles/api PYTHONHASHSEED=0 AGENT_DETERMINISTIC_TRANSPORT=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 LITELLM_LOCAL_MODEL_COST_MAP=True GLIBC_TUNABLES=glibc.cpu.hwcaps=-AVX512F,-AVX512BW,-AVX512DQ,-AVX512VL OPENBLAS_CORETYPE=HASWELL",
             "binary_cmd":"python3 -m agentcpu langchain --agentic-mode --tool-backend appworld --appworld-task 287e338_1 --task-id trace --seed 42 --context-size short --iterations 2 --trace-output /tmp/agent_trace.json --summary-output /tmp/agent_summary.json",
             "client_bincmd":null
@@ -45469,6 +45742,7 @@
           "exec":{
             "image_name":"agentcpu",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"PYTHONHASHSEED=0 OMP_NUM_THREADS=1 LITELLM_LOCAL_MODEL_COST_MAP=True GLIBC_TUNABLES=glibc.cpu.hwcaps=-AVX512F,-AVX512BW,-AVX512DQ,-AVX512VL OPENBLAS_CORETYPE=HASWELL",
             "binary_cmd":"/bin/bash /tmp_home/agentcpu-bench/bundles/code-py/replay_local.sh /tmp/codepy_out",
             "client_bincmd":null
@@ -45817,6 +46091,7 @@
           "exec":{
             "image_name":"agentcpu",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_MAIN_SHARD_GLOB=drmemtrace.python3.11.* USER=agentcpu LOGNAME=agentcpu PYTHONHASHSEED=0 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 TOKENIZERS_PARALLELISM=false RAYON_NUM_THREADS=1 GLIBC_TUNABLES=glibc.cpu.hwcaps=-AVX512F,-AVX512BW,-AVX512DQ,-AVX512VL OPENBLAS_CORETYPE=HASWELL LITELLM_LOCAL_MODEL_COST_MAP=True HOME=/tmp",
             "binary_cmd":"/bin/bash /tmp_home/agentcpu-bench/bundles/data/replay_oi_trace.sh 1273,1305,1464,1681,1753,1871,2697 /tmp_home/agentcpu-bench/bundles/data/rec/hard7/recorder/dabstep_1273_1305_1464_1681_1753_1871_2697 /tmp/data_out",
             "client_bincmd":null
@@ -46129,6 +46404,7 @@
           "exec":{
             "image_name":"agentcpu",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_MAIN_SHARD_GLOB=drmemtrace.python3-kernel.* USER=agentcpu LOGNAME=agentcpu PYTHONHASHSEED=0 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 TOKENIZERS_PARALLELISM=false RAYON_NUM_THREADS=1 GLIBC_TUNABLES=glibc.cpu.hwcaps=-AVX512F,-AVX512BW,-AVX512DQ,-AVX512VL OPENBLAS_CORETYPE=HASWELL LITELLM_LOCAL_MODEL_COST_MAP=True HOME=/tmp",
             "binary_cmd":"/bin/bash /tmp_home/agentcpu-bench/bundles/data/replay_oi_trace.sh 1273,1305,1464,1681,1753,1871,2697 /tmp_home/agentcpu-bench/bundles/data/rec/hard7/recorder/dabstep_1273_1305_1464_1681_1753_1871_2697 /tmp/data_out",
             "client_bincmd":null
@@ -46539,6 +46815,7 @@
           "exec":{
             "image_name":"agentcpu",
             "segment_size":10000000,
+            "warmup":50000000,
             "env_vars":"SCARAB_TRACE_CWD=/tmp_home/agentcpu-bench/agentcpu/anchors/claude_code/tasks/requests_5414/repo HOME=/tmp/cc_home ANTHROPIC_API_KEY=replay-dummy ANTHROPIC_BASE_URL=http://127.0.0.1:9311 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 DISABLE_TELEMETRY=1 SIMDUTF_FORCE_IMPLEMENTATION=haswell SIMDJSON_FORCE_IMPLEMENTATION=haswell",
             "binary_cmd":"node /tmp_home/agentcpu-bench/agentcpu/anchors/claude_code/products/2.1.112/node_modules/@anthropic-ai/claude-code/cli.js -p \"$(cat /tmp_home/agentcpu-bench/agentcpu/anchors/claude_code/tasks/requests_5414/prompt.txt)\" --model claude-opus-5 --allowedTools Bash,Read,Edit,Write,Grep,Glob --max-turns 40 --strict-mcp-config --output-format json",
             "client_bincmd":"bash -c 'cd /tmp_home/agentcpu-bench/agentcpu/anchors/claude_code/tasks/requests_5414 && ./reset.sh >/dev/null && ../../rebase_session.py session_opus5.jsonl /tmp/cc_session.jsonl __TASK_DIR__ /tmp_home/agentcpu-bench/agentcpu/anchors/claude_code/tasks/requests_5414 >/dev/null && exec python3 ../../ccproxy.py replay 9311 /tmp/cc_session.jsonl'"
