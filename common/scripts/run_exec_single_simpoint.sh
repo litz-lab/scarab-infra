@@ -69,7 +69,8 @@ cd $OUTDIR/$segID
 # below and the container env would) before we can match/rewrite the prefix.
 [ -n "$tmpdir" ] && BINCMD="${BINCMD//\$tmpdir/$tmpdir}"
 REFDIR=$(dirname ${BINCMD%% *})
-RUNDIR="${SCARAB_RUN_LOCAL_TMP:-/tmp}/scarab_run_${SCARAB_BIN}_$$_${segID}"
+# fixed-length PID: this path's length shifts the app's initial stack
+RUNDIR="${SCARAB_RUN_LOCAL_TMP:-/tmp}/scarab_run_${SCARAB_BIN}_$(printf %08d $$)_${segID}"
 rm -rf "$RUNDIR"
 mkdir -p "$RUNDIR"
 # Real local copy (dereferencing any source symlinks): every file becomes a
@@ -93,6 +94,8 @@ if [ "${SCARAB_COPY_LOCAL_RUNDIR:-0}" = "1" ]; then
 fi
 
 cd "$RUNDIR"
+# the app inherits the environment; these vary by experiment name / in-PIN and shift its stack
+unset OLDPWD SCARAB_IN_PIN
 
 roiStart=$(( $segID * $SEGSIZE + 1 ))
 roiEnd=$(( $segID * $SEGSIZE + $SEGSIZE ))
