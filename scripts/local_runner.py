@@ -183,12 +183,12 @@ def run_simulation(user, descriptor_data, workloads_data, infra_dir, descriptor_
             seg_size = None
             simulation_data = workloads_data[suite][subsuite][workload]["simulation"][sim_mode]
             if sim_mode == "memtrace":
-                trace_warmup = simulation_data["warmup"]
+                trace_warmup = simulation_data["trace_warmup"]  # what the trace holds before the region
                 trace_type = simulation_data["trace_type"]
                 trace_file = simulation_data["whole_trace_file"]
                 seg_size = simulation_data["segment_size"]
             if sim_mode == "pt":
-                trace_warmup = simulation_data["warmup"]
+                trace_warmup = simulation_data["trace_warmup"]
                 seg_size = simulation_data["segment_size"]
             if sim_mode == "exec":
                 require_aslr_disabled(dbg_lvl)

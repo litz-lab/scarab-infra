@@ -49,30 +49,37 @@ if [ "$SEGMENT_ID" == "-1" ]; then
   --cbp_trace_r0=$trace_home/$WORKLOAD_HOME/traces/whole/${traceMap} \
   $SCARABPARAMS > scarab.out 2> scarab.err"
 else
-  # overwriting
   TRACEFILE=$trace_home/$WORKLOAD_HOME/traces/simp/$segID.zip
-  # roi is initialized by original segment boundary without warmup
-  roiStart=$(( $segID * $SEGSIZE + 1 ))
-  roiEnd=$(( $segID * $SEGSIZE + $SEGSIZE ))
 
-  # now modify roi start based on warmup:
-  # roiStart + WARMUP = original segment start
-  if [ "$roiStart" -gt "$WARMUP" ]; then
-    # enough room for warmup, extend roi start to the left
-    roiStart=$(( $roiStart - $WARMUP ))
-  else
-    # insufficient preceding instructions, can only warmup till segment start
-    WARMUP=$(( $roiStart - 1 ))
-    # new roi start is the very first instruction of the trace
-    roiStart=1
+  # Warmup means the same in every mode (exec, pt, memtrace): WARMUP instructions
+  # simulated, stats discarded (--full_warmup), immediately before a FIXED measured
+  # region of SEGSIZE instructions. The region never moves with WARMUP.
+  #
+  # HOLD is how many instructions the trace holds in front of the region. A larger
+  # WARMUP is clipped to HOLD (exec clips at program start the same way); a smaller
+  # one skips the first HOLD - WARMUP instructions of the trace.
+  case "$TRACE_TYPE" in
+    iterative_trace)
+      HOLD=0 ;;                 # the whole file is the measured region
+    capped_iterative_trace)
+      HOLD=$TRACE_WARMUP ;;     # segID is a core index, not a segment offset
+    *)
+      # simpoint traces: a segment near program start has less in front of it
+      segStart=$(( segID * SEGSIZE ))
+      HOLD=$(( segStart < TRACE_WARMUP ? segStart : TRACE_WARMUP )) ;;
+  esac
+  WARMUP_EFF=$(( WARMUP < HOLD ? WARMUP : HOLD ))
+  SKIP=$(( HOLD - WARMUP_EFF ))
+  if [ "$WARMUP_EFF" -lt "$WARMUP" ]; then
+    echo "WARN: warmup $WARMUP requested, but the trace holds $HOLD instructions before the measured region; using $WARMUP_EFF."
   fi
-
-  instLimit=$(( $roiEnd - $roiStart + 1 ))
+  WARMUP=$WARMUP_EFF
+  instLimit=$(( WARMUP + SEGSIZE ))
+  FF_ARGS=""
+  [ "$SKIP" -gt 0 ] && FF_ARGS="--fast_forward=1 --fast_forward_trace_ins=$SKIP"
 
   if [ "$TRACE_TYPE" == "iterative_trace" ]; then
-    # with no warmup
-    # simultion always simulate the whole trace file with no skip
-
+    # The whole file is simulated and measured (HOLD is 0, so WARMUP is 0).
     numChunk=$(unzip -l "$TRACEFILE" 2>/dev/null | grep "chunk." | wc -l)
     instLimit=$((numChunk * 10000000))
 
@@ -85,95 +92,51 @@ else
     $SCARABPARAMS \
     > scarab.out 2> scarab.err"
   elif [ "$TRACE_TYPE" == "capped_iterative_trace" ]; then
-    # Like iterative_trace -- one whole trace file per simpoint, no skip -- but
-    # stopped after a fixed number of instructions instead of running to the end.
-    # For core-sharded traces (google) each "simpoint" is an entire core's stream,
-    # 350M-16.3B instructions long, so running to the end is not affordable.
-    #
-    # segID is a CORE INDEX here, not a segment offset, so the roiStart/roiEnd
-    # arithmetic above does not apply.  It also has a side effect that must be
-    # undone: for core 0, roiStart is 1, which fails the "$roiStart > $WARMUP"
-    # test and zeroes WARMUP -- that one core would then be measured cold while
-    # every other core got the configured warmup.  Take the warmup as configured.
-    WARMUP="$6"
-
-    # Budget follows the datacenter convention: SEGSIZE is the measured region and
-    # WARMUP is simulated ahead of it, so the run is SEGSIZE + WARMUP long and
-    # --full_warmup dumps a stats checkpoint at the boundary.
-    instLimit=$(( $SEGSIZE + $WARMUP ))
-
-    # Do not ask for more than the trace holds.  Short cores just run to the end.
+    # Core-sharded traces (google_v2): each "simpoint" is a whole core's stream,
+    # 350M-16.3B instructions, too long to run to the end. The measured region is
+    # the SEGSIZE instructions after the first TRACE_WARMUP of the stream.
+    # Short cores just run to the end of the file.
     numChunk=$(unzip -l "$TRACEFILE" 2>/dev/null | grep "chunk." | wc -l)
-    wholeFileLimit=$(( $numChunk * 10000000 ))
-    if [ "$wholeFileLimit" -gt 0 ] && [ "$instLimit" -gt "$wholeFileLimit" ]; then
+    wholeFileLimit=$(( numChunk * 10000000 - SKIP ))
+    if [ "$numChunk" -gt 0 ] && [ "$instLimit" -gt "$wholeFileLimit" ]; then
       instLimit=$wholeFileLimit
     fi
 
     scarabCmd="$SCARABHOME/src/$SCARAB_BIN \
     --frontend memtrace \
     --cbp_trace_r0=$TRACEFILE \
+    $FF_ARGS \
     --inst_limit=$instLimit \
     --full_warmup=$WARMUP \
     --use_fetched_count=0 \
     $SCARABPARAMS \
     > scarab.out 2> scarab.err"
   elif [ "$TRACE_TYPE" == "trace_then_cluster" ]; then
-    # simultion uses the specific trace file
-    # the roiStart is the second chunk, which is assumed to be segment size
-    #### if chunk zero chunk is part of the simulation, the roiStart is the first chunk
-    # the roiEnd is always the end of the trace -- (dynamorio uses 0)
-    # the warmup is the same
-
-    # roiStart 1 means simulation starts with chunk 0
-    if [ "$roiStart" == "1" ]; then
-      #echo "ROISTART"
-      #echo "$TRACEFILE"
-      #echo "$segID"
-      scarabCmd="$SCARABHOME/src/$SCARAB_BIN \
-      --frontend memtrace \
-      --cbp_trace_r0=$TRACEFILE \
-      --memtrace_roi_begin=1 \
-      --memtrace_roi_end=$instLimit \
-      --inst_limit=$instLimit \
-      --full_warmup=$WARMUP \
-      --use_fetched_count=1 \
-      $SCARABPARAMS \
-      > scarab.out 2> scarab.err"
-    else
-      #echo "!ROISTART"
-      scarabCmd="$SCARABHOME/src/$SCARAB_BIN \
-      --frontend memtrace \
-      --cbp_trace_r0=$TRACEFILE \
-      --memtrace_roi_begin=$(( $SEGSIZE + 1)) \
-      --memtrace_roi_end=$(( $SEGSIZE + $instLimit )) \
-      --inst_limit=$instLimit \
-      --full_warmup=$WARMUP \
-      --use_fetched_count=1 \
-      $SCARABPARAMS \
-      > scarab.out 2> scarab.err"
-    fi
+    # minimize_trace.sh zips chunk 0 of the program, then the warmup chunks, then
+    # the segment. A segment within TRACE_WARMUP of program start is instead stored
+    # as chunks 0..segment, so there is no extra leading chunk.
+    lead=$(( segID * SEGSIZE > TRACE_WARMUP ? SEGSIZE : 0 ))
+    scarabCmd="$SCARABHOME/src/$SCARAB_BIN \
+    --frontend memtrace \
+    --cbp_trace_r0=$TRACEFILE \
+    --memtrace_roi_begin=$(( lead + SKIP + 1 )) \
+    --memtrace_roi_end=$(( lead + HOLD + SEGSIZE )) \
+    --inst_limit=$instLimit \
+    --full_warmup=$WARMUP \
+    --use_fetched_count=1 \
+    $SCARABPARAMS \
+    > scarab.out 2> scarab.err"
   elif [ "$TRACE_TYPE" == "cluster_then_trace" ]; then
-    if [ "$WARMUP" -lt "$TRACE_WARMUP" ]; then
-      scarabCmd="$SCARABHOME/src/$SCARAB_BIN \
-      --frontend memtrace \
-      --cbp_trace_r0=$TRACEFILE \
-      --fast_forward=1 \
-      --fast_forward_trace_ins=$(( $TRACE_WARMUP - $WARMUP )) \
-      --inst_limit=$instLimit \
-      --full_warmup=$WARMUP \
-      --use_fetched_count=1 \
-      $SCARABPARAMS \
-      > scarab.out 2> scarab.err"
-    else
-      scarabCmd="$SCARABHOME/src/$SCARAB_BIN \
-      --frontend memtrace \
-      --cbp_trace_r0=$TRACEFILE \
-      --inst_limit=$instLimit \
-      --full_warmup=$WARMUP \
-      --use_fetched_count=1 \
-      $SCARABPARAMS \
-      > scarab.out 2> scarab.err"
-    fi
+    # Each simpoint is traced from HOLD instructions before the segment.
+    scarabCmd="$SCARABHOME/src/$SCARAB_BIN \
+    --frontend memtrace \
+    --cbp_trace_r0=$TRACEFILE \
+    $FF_ARGS \
+    --inst_limit=$instLimit \
+    --full_warmup=$WARMUP \
+    --use_fetched_count=1 \
+    $SCARABPARAMS \
+    > scarab.out 2> scarab.err"
   fi
 fi
 

@@ -255,6 +255,11 @@ def validate_simulation(workloads_data, simulations, dbg_lvl = 2):
         cluster_id = simulation["cluster_id"]
         sim_mode = simulation["simulation_type"]
         sim_warmup = simulation["warmup"]
+        # Any non-negative warmup is valid: the run script clips it to what the
+        # trace holds before the measured region (see resolve_warmup).
+        if sim_warmup is not None and (isinstance(sim_warmup, bool) or not isinstance(sim_warmup, int) or sim_warmup < 0):
+            err(f"warmup must be null or a non-negative integer, got {sim_warmup!r}.", dbg_lvl)
+            exit(1)
 
         if suite == None:
             err(f"Suite field cannot be null.", dbg_lvl)
@@ -285,9 +290,6 @@ def validate_simulation(workloads_data, simulations, dbg_lvl = 2):
                         if sim_mode_ not in workloads_data[suite][subsuite_][workload_]["simulation"].keys():
                             err(f"{sim_mode_} is not a valid simulation mode for workload {workload_}.", dbg_lvl)
                             exit(1)
-                        if sim_warmup is not None and sim_mode_ == "memtrace" and sim_warmup > workloads_data[suite][subsuite_][workload_]["simulation"]["memtrace"]["warmup"]:
-                            err(f"{sim_warmup} is not a valid warmup for workload {workload_} and {sim_mode_}.", dbg_lvl)
-                            exit(1)
 
             else:
                 for workload_ in workloads_data[suite][subsuite].keys():
@@ -299,9 +301,6 @@ def validate_simulation(workloads_data, simulations, dbg_lvl = 2):
                         sim_mode_ = predef_mode
                     if sim_mode_ not in workloads_data[suite][subsuite][workload_]["simulation"].keys():
                         err(f"{sim_mode_} is not a valid simulation mode for workload {workload_}.", dbg_lvl)
-                        exit(1)
-                    if sim_warmup is not None and sim_mode_ == "memtrace" and sim_warmup > workloads_data[suite][subsuite][workload_]["simulation"]["memtrace"]["warmup"]:
-                        err(f"{sim_warmup} is not a valid warmup for workload {workload_} and {sim_mode_}.", dbg_lvl)
                         exit(1)
         else:
             if subsuite == None:
@@ -317,9 +316,6 @@ def validate_simulation(workloads_data, simulations, dbg_lvl = 2):
                     if sim_mode_ not in workloads_data[suite][subsuite_][workload]["simulation"].keys():
                         err(f"{sim_mode_} is not a valid simulation mode for workload {workload}.", dbg_lvl)
                         exit(1)
-                    if sim_warmup is not None and sim_mode_ == "memtrace" and sim_warmup > workloads_data[suite][subsuite_][workload]["simulation"]["memtrace"]["warmup"]:
-                        err(f"{sim_warmup} is not a valid warmup for workload {workload} and {sim_mode_}.", dbg_lvl)
-                        exit(1)
                 if not found:
                     err(f"Workload '{workload}' is not valid in suite {suite}", dbg_lvl)
                     exit(1)
@@ -333,9 +329,6 @@ def validate_simulation(workloads_data, simulations, dbg_lvl = 2):
                     sim_mode_ = predef_mode
                 if sim_mode_ not in workloads_data[suite][subsuite][workload]["simulation"].keys():
                     err(f"{sim_mode_} is not a valid simulation mode for workload {workload}.", dbg_lvl)
-                    exit(1)
-                if sim_warmup is not None and sim_mode_ == "memtrace" and sim_warmup > workloads_data[suite][subsuite][workload]["simulation"]["memtrace"]["warmup"]:
-                    err(f"{sim_warmup} is not a valid warmup for workload {workload} and {sim_mode_}.", dbg_lvl)
                     exit(1)
 
             if cluster_id != None:
@@ -1804,7 +1797,7 @@ def generate_single_scarab_run_command(user, workload_home, experiment, config_k
     if mode == "memtrace":
         command = f"run_memtrace_single_simpoint.sh \\\"{workload_home}\\\" \\\"/home/{user}/simulations/{experiment}/{config_key}\\\" \\\"{config}\\\" \\\"{seg_size}\\\" \\\"{arch}\\\" \\\"{warmup}\\\" \\\"{trace_warmup}\\\" \\\"{trace_type}\\\" /home/{user}/simulations/{experiment}/scarab {cluster_id} {trace_file} {scarab_binary}"
     elif mode == "pt":
-        command = f"run_pt_single_simpoint.sh \\\"{workload_home}\\\" \\\"/home/{user}/simulations/{experiment}/{config_key}\\\" \\\"{config}\\\" \\\"{arch}\\\" \\\"{warmup}\\\" /home/{user}/simulations/{experiment}/scarab {scarab_binary} {seg_size}"
+        command = f"run_pt_single_simpoint.sh \\\"{workload_home}\\\" \\\"/home/{user}/simulations/{experiment}/{config_key}\\\" \\\"{config}\\\" \\\"{arch}\\\" \\\"{warmup}\\\" /home/{user}/simulations/{experiment}/scarab {scarab_binary} {seg_size} {trace_warmup}"
     elif mode == "exec":
         env_vars_safe = env_vars if env_vars else ""
         if scarab_in_pin:  # run_exec_single_simpoint.sh: scarab inside the PIN tool
@@ -2158,7 +2151,12 @@ def get_image_name(workloads_data, simulation):
     return workloads_data[suite][subsuite][workload]["simulation"][sim_mode]["image_name"]
 
 def resolve_warmup(workloads_data, suite, subsuite, workload, sim_mode, sim_warmup):
-    """The descriptor's warmup, or all the trace has when the descriptor is silent."""
+    """The warmup to request: the descriptor's, or the workload's default (50M).
+
+    Warmup means the same in every mode: that many instructions simulated, stats
+    discarded, immediately before a fixed measured region. A trace holds only
+    "trace_warmup" instructions before its region; the run script clips the
+    request to that and says so in the job log."""
     if sim_warmup is not None:
         return sim_warmup
     return workloads_data[suite][subsuite][workload]["simulation"][sim_mode]["warmup"]
@@ -3180,7 +3178,7 @@ def finish_trace(user, descriptor_data, workload_db_path, dbg_lvl):
             exec_dict['image_name'] = config['image_name']
             segment_size_file = os.path.join(trace_dir, workload, "fingerprint", "segment_size")
             exec_dict['segment_size'] = int(read_first_line(segment_size_file))
-            exec_dict['warmup'] = 50000000  # same default as pt and memtrace; exec can fast-forward to any start
+            exec_dict['warmup'] = 50000000  # same default as pt and memtrace
             exec_dict['env_vars'] = config['env_vars']
             exec_dict['binary_cmd'] = config['binary_cmd']
             exec_dict['client_bincmd'] = config['client_bincmd']
@@ -3215,10 +3213,12 @@ def finish_trace(user, descriptor_data, workload_db_path, dbg_lvl):
                 trace_file = trace_clustering_info['trace_file']
                 subprocess.run([f"cp {trace_dir}/{workload}/traces/whole/{whole_trace_dir}/trace/{trace_file} {target_traces_path}/traces/whole/"], check=True, shell=True)
                 memtrace_dict['warmup'] = 50000000
+                memtrace_dict['trace_warmup'] = 50000000  # minimize_trace.sh keeps 5 warmup chunks
                 memtrace_dict['whole_trace_file'] = trace_clustering_info['trace_file']
             elif config['trace_type'] == "cluster_then_trace":
                 os.system(f"cp -r {trace_dir}/{workload}/traces_simp/trace/* {target_traces_path}/traces/simp/")
                 memtrace_dict['warmup'] = 50000000
+                memtrace_dict['trace_warmup'] = 50000000  # each simpoint is traced with 5 warmup chunks
                 memtrace_dict['whole_trace_file'] = None
                 print("cluster_then_trace doesn't have a whole trace file.")
             elif config['trace_type'] == "pinball_extraction":
@@ -3251,7 +3251,8 @@ def finish_trace(user, descriptor_data, workload_db_path, dbg_lvl):
 
                         os.makedirs(os.path.dirname(trace_dest_dir), exist_ok=True)
                         os.system(f"cp -r {trace_source} {trace_dest}")
-                memtrace_dict['warmup'] = 0
+                memtrace_dict['warmup'] = 50000000
+                memtrace_dict['trace_warmup'] = 0  # the whole file is the measured region
                 memtrace_dict['whole_trace_file'] = None
             memtrace_dict['trace_type'] = config['trace_type']
 

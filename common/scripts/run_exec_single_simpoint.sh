@@ -97,12 +97,16 @@ cd "$RUNDIR"
 # the app inherits the environment; these vary by experiment name / in-PIN and shift its stack
 unset OLDPWD SCARAB_IN_PIN
 
+# Warmup means the same in every mode: WARMUP instructions simulated, stats
+# discarded, immediately before the fixed measured segment. A segment near program
+# start has fewer instructions in front of it, so WARMUP is clipped there.
 roiStart=$(( $segID * $SEGSIZE + 1 ))
 roiEnd=$(( $segID * $SEGSIZE + $SEGSIZE ))
 
 if [ "$roiStart" -gt "$WARMUP" ]; then
   roiStart=$(( $roiStart - $WARMUP ))
 else
+  echo "WARN: warmup $WARMUP requested, but the program runs $(( roiStart - 1 )) instructions before the measured region; using $(( roiStart - 1 ))."
   WARMUP=$(( $roiStart - 1 ))
   roiStart=1
 fi
