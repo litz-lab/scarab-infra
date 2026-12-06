@@ -11,6 +11,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import sci_query
+
 REPO = Path(os.environ.get("SCI_REPO") or Path(__file__).resolve().parents[2]).resolve()
 SCI = REPO / "sci"
 PROTOCOL = "2024-11-05"
@@ -62,6 +64,45 @@ LIST_SCHEMA = {
 }
 
 
+FILTER_PROPS = {
+    "configs": {"type": "array", "items": {"type": "string"}, "description": "Configurations to compare (default: all in the descriptor)."},
+    "baseline": {"type": "string", "description": "Configuration the deltas are taken against (default: the first one)."},
+    "workload": {"type": "string", "description": "Regex on the workload path, e.g. 'gcc_r$' or 'rate_int'."},
+    "simpoint": {"type": "string", "description": "Only this simpoint id."},
+}
+QUERY_TOOLS = {
+    "sci_query_stats": (
+        "Look up stats in an experiment's collected stats (run sci_collect_stats first): one table per matching "
+        "stat, SimPoint-weighted per workload (as sci_visualize) or per simpoint, with deltas vs a baseline "
+        "configuration. Use this instead of reading stats files or the CSV.",
+        {"type": "object", "required": ["descriptor", "stats"], "properties": dict(
+            DESC_SCHEMA["properties"], **FILTER_PROPS,
+            stats={"type": "string", "description": "Regex matched against the full stat name, e.g. 'IPC|HOST_INSTRUCTIONS'."},
+            per_simpoint={"type": "boolean", "description": "One row per simpoint instead of per workload."})},
+        lambda a: sci_query.query_stats(REPO, a["descriptor"], a["stats"], a.get("configs"), a.get("workload"),
+                                        a.get("simpoint"), bool(a.get("per_simpoint")), a.get("baseline"))),
+    "sci_perf_breakdown": (
+        "Host profile of a sweep run with \"perf_record\": true: per configuration, host instructions (perf stat) "
+        "and the top functions by % of cycles (perf record), side by side over the simpoints every configuration ran. "
+        "Use this to report a simulator-speed change.",
+        {"type": "object", "required": ["descriptor"], "properties": dict(
+            DESC_SCHEMA["properties"], **FILTER_PROPS,
+            top={"type": "integer", "description": "Functions taken from each configuration's top (default 15)."})},
+        lambda a: sci_query.perf_breakdown(REPO, a["descriptor"], a.get("configs"), a.get("workload"),
+                                           a.get("simpoint"), a.get("baseline"), int(a.get("top") or 15))),
+}
+
+
+def run_query(name, args):
+    d = Path(str(args.get("descriptor") or "").strip().removesuffix(".json")).name
+    if not (REPO / "json" / f"{d}.json").exists():
+        return True, f"no descriptor json/{d}.json"
+    try:
+        return QUERY_TOOLS[name][2](dict(args, descriptor=d))
+    except Exception as e:  # bad regex, missing file, ...: report it to the caller
+        return True, f"{type(e).__name__}: {e}"
+
+
 def tool_defs():
     out = []
     for name, flag, desc, needs_desc, _ in TOOLS:
@@ -73,10 +114,13 @@ def tool_defs():
             else LIST_SCHEMA if name == "sci_list_traces"
             else DESC_SCHEMA if needs_desc else NOARG_SCHEMA,
         })
+    out += [{"name": n, "description": d, "inputSchema": s} for n, (d, s, _) in QUERY_TOOLS.items()]
     return out
 
 
 def run_tool(name, args):
+    if name in QUERY_TOOLS:
+        return run_query(name, args or {})
     entry = next((t for t in TOOLS if t[0] == name), None)
     if entry is None:
         return True, f"unknown tool: {name}"

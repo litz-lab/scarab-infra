@@ -29,8 +29,8 @@ CASES = [
     ("for f in /home/me/simulations/exp/*/*/stats.out; do awk '/IPC/{print $2}' $f; done", "sci_collect_stats"),
     ("python3 /tmp/myparse.py /home/me/simulations/exp_sw619/base_stock", "sci_collect_stats"),
     # already collected: aggregating or plotting it again is visualize's job
-    ('python3 -c "import csv; csv.reader(open(\'collected_stats.csv\'))"', "sci_visualize"),
-    ("awk -F, '{print $3}' /home/me/simulations/exp_sw620/collected_stats.csv", "sci_visualize"),
+    ('python3 -c "import csv; csv.reader(open(\'collected_stats.csv\'))"', "sci_query_stats"),
+    ("awk -F, '{print $3}' /home/me/simulations/exp_sw620/collected_stats.csv", "sci_query_stats"),
     # build
     ("make -j32 scarab", "sci_build_scarab"),
     # running the simulator

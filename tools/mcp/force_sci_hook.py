@@ -29,10 +29,10 @@ RULES = [
     (QUEUE + r"[\s\S]*\|[\s\S]*\b(?:wc|uniq)\b",       "sci_status"),
     (QUEUE + r"[\s\S]*\|[\s\S]*\bgrep\b[^|\n]*-[a-z]*c", "sci_status"),
     (r"\b(?:for|while)\b[\s\S]*\bdo\b[\s\S]*" + QUEUE, "sci_status"),
-    # already-collected results -> visualize (SimPoint-weighted tables/plots); checked
+    # already-collected results -> sci_query_stats (tables) / sci_visualize (plots); checked
     # before RAW_STATS since collected_stats.csv also lives under /simulations/.
-    (SCRIPTED + r".*" + COLLECTED,                     "sci_visualize"),
-    (COLLECTED + r".*" + SCRIPTED,                     "sci_visualize"),
+    (SCRIPTED + r".*" + COLLECTED,                     "sci_query_stats"),
+    (COLLECTED + r".*" + SCRIPTED,                     "sci_query_stats"),
     (SCRIPTED + r".*" + RAW_STATS,                     "sci_collect_stats"),
     (RAW_STATS + r".*" + SCRIPTED,                     "sci_collect_stats"),
     (r"\*[^\s]*\b(?:stats\.out)\b|/simulations/[^\s]*\*", "sci_collect_stats"),
