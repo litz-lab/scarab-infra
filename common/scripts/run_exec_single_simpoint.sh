@@ -48,7 +48,7 @@ if [ "${SCARAB_IN_PIN:-0}" = "1" ]; then  # config "scarab_in_pin": scarab runs 
   PIN_EXEC="$SCARABHOME/src/pin/pin_exec/obj-intel64/pin_exec_in_pin_${SCARAB_BIN}.so"
   IN_PIN_ARG="--scarab_in_pin"
 fi
-cp "$PIN_EXEC" "$OUTDIR/$segID/pin_exec.so"
+ln -sfn "$PIN_EXEC" "$OUTDIR/$segID/pin_exec.so"
 
 cd $OUTDIR/$segID
 
