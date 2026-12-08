@@ -55,6 +55,15 @@ SELECTOR_SCHEMA = {
                        "'spec2017.rate_int_v2.perlbench_r.109678', or 'all'."}),
     "required": ["selectors"],
 }
+VISUALIZE_SCHEMA = {
+    "type": "object",
+    "properties": dict(DESC_SCHEMA["properties"], simpoints={
+        "type": "string",
+        "description": "Optional: one row per simpoint instead of per workload (`--simpoints`). "
+                       "'' gives every simpoint; otherwise rows whose 'suite/subsuite/workload simpoint' "
+                       "contains it, e.g. 'gcc 1970'."}),
+    "required": ["descriptor"],
+}
 LIST_SCHEMA = {
     "type": "object",
     "properties": dict(NOARG_SCHEMA["properties"], selector={
@@ -112,6 +121,7 @@ def tool_defs():
             "inputSchema": KILL_SCHEMA if name == "sci_kill"
             else SELECTOR_SCHEMA if name == "sci_fetch_traces"
             else LIST_SCHEMA if name == "sci_list_traces"
+            else VISUALIZE_SCHEMA if name == "sci_visualize"
             else DESC_SCHEMA if needs_desc else NOARG_SCHEMA,
         })
     out += [{"name": n, "description": d, "inputSchema": s} for n, (d, s, _) in QUERY_TOOLS.items()]
@@ -146,6 +156,8 @@ def run_tool(name, args):
         if not selectors:
             return True, "missing required argument: selectors (try sci_list_traces first)"
         cmd.append(selectors)
+    if name == "sci_visualize" and (args or {}).get("simpoints") is not None:
+        cmd += ["--simpoints", str(args["simpoints"])]
     if name == "sci_list_traces":
         selector = str((args or {}).get("selector") or "").strip()
         if selector:
