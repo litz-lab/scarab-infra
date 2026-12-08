@@ -103,7 +103,10 @@ perf_stat_prefix () {
   printf '%s stat -e instructions:u -x, -o %q --' "$perf_bin" "$out"
   # Descriptor "perf_record": true also samples the run's user cycles (perf_record_report). -m 4: the default
   # buffer is ~512 KB per CPU, so one run would use the user's whole perf mlock budget and concurrent runs fail.
-  [ "${PERF_RECORD:-0}" = 1 ] && printf ' %s record -m 4 -F 999 -e cycles:u -o %q --' "$perf_bin" "$(dirname "$out")/perf.data"
+  case "${PERF_RECORD:-0}" in
+    1) printf ' %s record -m 4 -F 999 -e cycles:u -o %q --' "$perf_bin" "$(dirname "$out")/perf.data" ;;
+    callgraph) printf ' %s record -m 4 -F 199 -e cycles:u --call-graph dwarf,8192 -o %q --' "$perf_bin" "$(dirname "$out")/perf.data" ;;
+  esac
   return 0
 }
 
@@ -118,4 +121,14 @@ perf_record_report () {
     echo "--- symbols"
     "$perf_bin" report -i "$1/perf.data" --stdio --no-children --sort comm,dso,sym 2>/dev/null | grep -v '^#' | grep -v '^$' | head -80
   } > "$1/perf_report.txt"
+  # With call stacks: inclusive time per symbol, and who calls the allocator
+  if "$perf_bin" report -i "$1/perf.data" --header-only 2>/dev/null | grep -qi 'callchain'; then
+    {
+      "$perf_bin" report -i "$1/perf.data" --stdio --children --sort sym -g none 2>/dev/null | grep -v '^#' | grep -v '^$' | head -150
+      echo "--- allocator callers"
+      "$perf_bin" report -i "$1/perf.data" --stdio --no-children --sort sym -g caller,0.5,callee,function,percent \
+        --symbols=malloc,__libc_malloc,_int_malloc,free,cfree,_int_free,operator\ new,operator\ delete 2>/dev/null |
+        grep -v '^#' | grep -v '^$' | head -400
+    } > "$1/perf_callgraph.txt"
+  fi
 }
