@@ -106,6 +106,7 @@ perf_stat_prefix () {
   case "${PERF_RECORD:-0}" in
     1) printf ' %s record -m 4 -F 999 -e cycles:u -o %q --' "$perf_bin" "$(dirname "$out")/perf.data" ;;
     callgraph) printf ' %s record -m 4 -F 199 -e cycles:u --call-graph dwarf,8192 -o %q --' "$perf_bin" "$(dirname "$out")/perf.data" ;;
+    instructions) printf ' %s record -m 4 -F 199 -e instructions:u --call-graph dwarf,8192 -o %q --' "$perf_bin" "$(dirname "$out")/perf.data" ;;
   esac
   return 0
 }
