@@ -100,7 +100,7 @@ perf_stat_prefix () {
     [ $fail = 1 ] && echo "ERROR: perf_stat required but perf cannot count instructions:u on $(uname -n) (perf_event_paranoid=$(cat /proc/sys/kernel/perf_event_paranoid 2>/dev/null))" >&2
     return $fail
   fi
-  printf '%s stat -e instructions:u -x, -o %q --' "$perf_bin" "$out"
+  printf '%s stat -e instructions:u,cycles:u -x, -o %q --' "$perf_bin" "$out"
   # Descriptor "perf_record": true also samples the run's user cycles (perf_record_report). -m 4: the default
   # buffer is ~512 KB per CPU, so one run would use the user's whole perf mlock budget and concurrent runs fail.
   case "${PERF_RECORD:-0}" in
