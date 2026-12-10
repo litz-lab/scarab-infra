@@ -226,15 +226,16 @@ class Experiment:
         return f"{', '.join(list(self.data.columns))}"
 
 HOST_INSTRUCTIONS = "HOST_INSTRUCTIONS"
+HOST_CYCLES = "HOST_CYCLES"
 
 
-def read_perf_stat_instructions(path):
-    """instructions:u from the run's perf_stat.txt (perf stat -x, CSV), or None if absent."""
+def read_perf_stat_instructions(path, event="instructions"):
+    """An event's count (instructions:u, cycles:u) from the run's perf_stat.txt (perf stat -x, CSV), or None if absent."""
     try:
         with open(f"{path}perf_stat.txt") as f:
             for line in f:
                 parts = line.split(",")
-                if len(parts) > 2 and parts[2].startswith("instructions") and parts[0].strip().isdigit():
+                if len(parts) > 2 and parts[2].startswith(event) and parts[0].strip().isdigit():
                     return float(parts[0])
     except FileNotFoundError:
         pass
@@ -938,11 +939,12 @@ class stat_aggregator:
                 tag += 1
                 continue
 
-        row_idx = s2r_get(HOST_INSTRUCTIONS)
-        if row_idx is not None:
-            host_instructions = read_perf_stat_instructions(path)
-            if host_instructions is not None:
-                out[row_idx] = host_instructions
+        for host_stat, event in ((HOST_INSTRUCTIONS, "instructions"), (HOST_CYCLES, "cycles")):
+            row_idx = s2r_get(host_stat)
+            if row_idx is not None:
+                host_count = read_perf_stat_instructions(path, event)
+                if host_count is not None:
+                    out[row_idx] = host_count
 
         # Ramulator stats are plain text; group is always 0
         # A failed run has no ramulator.stat.out; its stats stay NaN.
@@ -1150,10 +1152,11 @@ class stat_aggregator:
             raise RuntimeError("No stats found while collecting simpoints; cannot build experiment CSV.")
 
         # Host instructions the simulator retired (perf_stat.txt); NaN where perf could not count.
-        if HOST_INSTRUCTIONS not in known_stats_set:
-            known_stats.append(HOST_INSTRUCTIONS)
-            known_stats_set.add(HOST_INSTRUCTIONS)
-            groups_by_stat[HOST_INSTRUCTIONS] = 0
+        for host_stat in (HOST_INSTRUCTIONS, HOST_CYCLES):
+            if host_stat not in known_stats_set:
+                known_stats.append(host_stat)
+                known_stats_set.add(host_stat)
+                groups_by_stat[host_stat] = 0
 
         groups0 = [groups_by_stat[stat_name] for stat_name in known_stats]
 
