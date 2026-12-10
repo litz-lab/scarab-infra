@@ -100,7 +100,10 @@ perf_stat_prefix () {
     [ $fail = 1 ] && echo "ERROR: perf_stat required but perf cannot count instructions:u on $(uname -n) (perf_event_paranoid=$(cat /proc/sys/kernel/perf_event_paranoid 2>/dev/null))" >&2
     return $fail
   fi
-  printf '%s stat -e instructions:u,cycles:u -x, -o %q --' "$perf_bin" "$out"
+  # Descriptor "perf_stat": "topdown" also counts the Intel events of the TMA level 1 breakdown.
+  local events=instructions:u,cycles:u
+  [ "${PERF_STAT_TOPDOWN:-0}" = 1 ] && events="$events,idq_uops_not_delivered.core:u,uops_issued.any:u,uops_retired.retire_slots:u,int_misc.recovery_cycles:u"
+  printf '%s stat -e %s -x, -o %q --' "$perf_bin" "$events" "$out"
   # Descriptor "perf_record": true also samples the run's user cycles (perf_record_report). -m 4: the default
   # buffer is ~512 KB per CPU, so one run would use the user's whole perf mlock budget and concurrent runs fail.
   case "${PERF_RECORD:-0}" in

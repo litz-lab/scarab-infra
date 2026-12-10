@@ -227,6 +227,8 @@ class Experiment:
 
 HOST_INSTRUCTIONS = "HOST_INSTRUCTIONS"
 HOST_CYCLES = "HOST_CYCLES"
+# TMA level 1 (descriptor "perf_stat": "topdown"), in percent of the 4-wide pipeline's slots.
+HOST_TMA_STATS = ["HOST_TMA_FRONTEND_BOUND", "HOST_TMA_BAD_SPECULATION", "HOST_TMA_RETIRING", "HOST_TMA_BACKEND_BOUND"]
 
 
 def read_perf_stat_instructions(path, event="instructions"):
@@ -240,6 +242,20 @@ def read_perf_stat_instructions(path, event="instructions"):
     except FileNotFoundError:
         pass
     return None
+
+
+def read_perf_stat_topdown(path):
+    """TMA level 1 (stat name -> percent of slots) from the run's raw event counts; empty if not counted."""
+    ev = {e: read_perf_stat_instructions(path, e) for e in
+          ("cycles", "idq_uops_not_delivered.core", "uops_issued.any", "uops_retired.retire_slots",
+           "int_misc.recovery_cycles")}
+    if any(v is None for v in ev.values()) or not ev["cycles"]:
+        return {}
+    slots = 4 * ev["cycles"]
+    fe = ev["idq_uops_not_delivered.core"] / slots
+    bs = (ev["uops_issued.any"] - ev["uops_retired.retire_slots"] + 4 * ev["int_misc.recovery_cycles"]) / slots
+    ret = ev["uops_retired.retire_slots"] / slots
+    return dict(zip(HOST_TMA_STATS, (100 * fe, 100 * bs, 100 * ret, 100 * (1 - fe - bs - ret))))
 
 
 # Component stat files produced for each simpoint directory.
@@ -946,6 +962,12 @@ class stat_aggregator:
                 if host_count is not None:
                     out[row_idx] = host_count
 
+        tma = read_perf_stat_topdown(path)
+        for host_stat, value in tma.items():
+            row_idx = s2r_get(host_stat)
+            if row_idx is not None:
+                out[row_idx] = value
+
         # Ramulator stats are plain text; group is always 0
         # A failed run has no ramulator.stat.out; its stats stay NaN.
         if load_ramulator and os.path.exists(f"{path}ramulator.stat.out"):
@@ -1152,7 +1174,7 @@ class stat_aggregator:
             raise RuntimeError("No stats found while collecting simpoints; cannot build experiment CSV.")
 
         # Host instructions the simulator retired (perf_stat.txt); NaN where perf could not count.
-        for host_stat in (HOST_INSTRUCTIONS, HOST_CYCLES):
+        for host_stat in (HOST_INSTRUCTIONS, HOST_CYCLES, *HOST_TMA_STATS):
             if host_stat not in known_stats_set:
                 known_stats.append(host_stat)
                 known_stats_set.add(host_stat)
