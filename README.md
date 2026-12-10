@@ -142,7 +142,7 @@ For additional control you may instead supply objects such as:
 ```
 The `name` (optional) governs the output filename stem, while `title` and `y_label` adjust plot annotations.
 
-Set `visualize.baseline` to force the speedup plots to use a specific configuration as their reference (defaults to the first configuration present in the stats file).
+Set `visualize.baseline` to force the speedup plots to use a specific configuration as their reference (defaults to the first configuration present in the stats file). `"baseline": "previous"` compares each configuration in the tables with the one before it in `visualize.configs` order, e.g. each PR of a stack against its parent.
 
 ### Analyze performance drift
 ```
