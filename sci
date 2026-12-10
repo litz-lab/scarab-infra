@@ -2370,6 +2370,8 @@ def resolve_visualize_settings(
         raise StepError("Descriptor field 'visualize' must be an object when provided.")
     stats_to_plot: object = visualize.get("counters") or ["IPC"]
     raw_baseline: object = visualize.get("baseline")
+    if raw_baseline == "previous":  # each config against the one before it (print_markdown_table)
+        raw_baseline = None
     raw_configs: object = visualize.get("configs")
 
     if not isinstance(stats_to_plot, list) or not stats_to_plot:
@@ -2893,6 +2895,7 @@ def run_visualize(descriptor_name: str, simpoint_filter: Optional[str] = None) -
 
     try:
         stats_to_plot, baseline, configs = resolve_visualize_settings(descriptor, configs)
+        chained = descriptor["visualize"].get("baseline") == "previous"
     except StepError as exc:
         print(exc)
         return 1
@@ -3003,7 +3006,8 @@ def run_visualize(descriptor_name: str, simpoint_filter: Optional[str] = None) -
 
         headers: List[str] = ["Workload", f"{baseline} ({label})"]
         headers.extend(f"{cfg} ({label})" for cfg in non_baseline_configs)
-        headers.extend(f"{cfg} speedup vs {baseline} (%)" for cfg in non_baseline_configs)
+        headers.extend(f"{cfg} speedup vs {prev if chained else baseline} (%)"
+                       for prev, cfg in zip(configs_ordered, non_baseline_configs))
 
         def speedup(cur: Optional[float], base: Optional[float]) -> Optional[float]:
             if cur is None or base is None:
@@ -3048,8 +3052,11 @@ def run_visualize(descriptor_name: str, simpoint_filter: Optional[str] = None) -
                 recorded.setdefault(cfg, {})[wl] = value
                 row.append(format_numeric(value))
 
+            prev_val = base_val
             for cfg in non_baseline_configs:
-                row.append(format_numeric(speedup(values_by_cfg.get(cfg), base_val), as_percent=True))
+                row.append(format_numeric(speedup(values_by_cfg.get(cfg), prev_val), as_percent=True))
+                if chained:
+                    prev_val = values_by_cfg.get(cfg)
 
             rows.append(row)
 
