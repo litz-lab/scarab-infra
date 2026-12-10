@@ -1840,10 +1840,12 @@ def write_docker_command_to_file(user, local_uid, local_gid, workload, workload_
                                                         scarab_mode, seg_size, architecture, scarab_binary, cluster_id,
                                                         warmup, trace_warmup, trace_type, trace_file, env_vars, bincmd, client_bincmd,
                                                         scarab_in_pin=scarab_in_pin)
-        # Descriptor "perf_stat": true makes a run fail when perf cannot count host instructions
+        # Descriptor "perf_stat": true (or "topdown") makes a run fail when perf cannot count host instructions
         # on its node, instead of running unmeasured.
         if perf_stat:
             scarab_cmd = f"REQUIRE_PERF_STAT=1 {scarab_cmd}"
+        if perf_stat == "topdown":
+            scarab_cmd = f"PERF_STAT_TOPDOWN=1 {scarab_cmd}"
         if perf_record:  # "callgraph" also records call stacks (DWARF); "instructions" samples instructions:u with them
             scarab_cmd = f"PERF_RECORD={perf_record if perf_record in ('callgraph', 'instructions') else 1} {scarab_cmd}"
         with open(filename, "w") as f:
