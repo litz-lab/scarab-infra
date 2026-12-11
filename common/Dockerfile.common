@@ -25,6 +25,7 @@ RUN apt update && DEBIAN_FRONTEND=noninteractive apt install -y \
     gdb \
     graphviz \
     curl \
+    ccache \
     time
 
 # clang-tidy-18 isn't in every base OS's own repos this file is INCLUDE+'d into
