@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import re
+import hashlib
 import shlex
 import shutil
 from collections import deque
@@ -497,9 +498,20 @@ PIN_CLEAN = "{ grep -q PIN_KIT_ID pin/pin_exec/makefile.rules || make clean_pin_
 CCACHE_ENV = "export CCACHE_DIR=$HOME/.cache/ccache CCACHE_MAXSIZE=30G"
 
 
-def _build_cmd(scarab_build, jobs):
-    return (f"{CCACHE_ENV} && cd /scarab/src && {PIN_CLEAN} && make {scarab_build} -j{jobs} && "
-            f"{IN_PIN_BUILD.format(jobs=jobs)}")
+def _build_cmd(scarab_build, jobs, src_root="/scarab"):
+    # Paths relative to the checkout, so a worktree (built at its host path) hits what /scarab builds cached
+    return (f"{CCACHE_ENV} CCACHE_BASEDIR={src_root} CCACHE_NOHASHDIR=1 && cd {src_root}/src && {PIN_CLEAN} && "
+            f"make {scarab_build} -j{jobs} && {IN_PIN_BUILD.format(jobs=jobs)}")
+
+
+def _git_common_dir(scarab_path):
+    """A worktree's shared .git (its .git is a file pointing there), else None. The build runs git in the
+    container, so a worktree and its shared .git are both mounted at their host paths: git records relative
+    paths (submodule core.worktree), which are only right for the host if computed from the same place."""
+    if not os.path.isfile(os.path.join(scarab_path, ".git")):
+        return None
+    return subprocess.check_output(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                                   cwd=scarab_path, text=True).strip()
 
 
 def _cache_in_pin_tool(scarab_path, infra_dir, cache_name, build_mode, dbg_lvl):
@@ -522,10 +534,13 @@ def build_scarab_binary(user, scarab_path, scarab_build, docker_home, docker_pre
     info(f"Scarab binary at '{scarab_bin}', building it first, please wait...", dbg_lvl)
     if use_apptainer():
         exe, sif, setup = apptainer_exec_prefix(docker_prefix)
+        common = _git_common_dir(scarab_path)
+        git_bind = f"--bind {common}:{common} --bind {scarab_path}:{scarab_path} " if common else ""
         result = subprocess.run(
-            f"{exe} --home {docker_home}:/home/{user} --bind {scarab_path}:/scarab "
+            f"{exe} --home {docker_home}:/home/{user} --bind {scarab_path}:/scarab {git_bind}"
             f"--bind {infra_dir}:{INFRA_MOUNT_TARGET}:ro {sif} /bin/bash -c "
-            f"'{setup} && {_build_cmd(scarab_build, os.cpu_count())}'", shell=True)
+            f"'{setup} && {_build_cmd(scarab_build, os.cpu_count(), scarab_path if common else '/scarab')}'",
+            shell=True)
         if result.returncode != 0:
             raise RuntimeError("Scarab build returned with non-zero code")
         return
@@ -535,6 +550,9 @@ def build_scarab_binary(user, scarab_path, scarab_build, docker_home, docker_pre
     # CI kill, or a wrapper timeout) because Python does not unwind on SIGTERM. Clear
     # only dead runs' containers -- never a concurrent build's.
     remove_stale_containers(f"{docker_prefix}_{user}_scarab_build", dbg_lvl)
+    common = _git_common_dir(scarab_path)
+    git_mount = [m for d in (common, scarab_path) if common
+                 for m in ("--mount", f"type=bind,source={d},target={d},readonly=false")]
     try:
         subprocess.run(
                 ["docker", "run", "-e", f"user_id={local_uid}",
@@ -543,6 +561,7 @@ def build_scarab_binary(user, scarab_path, scarab_build, docker_home, docker_pre
                  "-dit", "--rm", "--name", f"{docker_container_name}",
                  "--mount", f"type=bind,source={docker_home},target=/home/{user},readonly=false",
                  "--mount", f"type=bind,source={scarab_path},target=/scarab,readonly=false",
+                 *git_mount,
                  "--mount", infra_mount_arg(infra_dir),
                  "-e", f"APP_GROUPNAME={docker_prefix}",
                  image_tag_for(docker_prefix, infra_dir), "/bin/bash"], check=True, capture_output=True, text=True)
@@ -559,7 +578,7 @@ def build_scarab_binary(user, scarab_path, scarab_build, docker_home, docker_pre
                     f"{docker_container_name}",
                     "/bin/bash",
                     "-c",
-                    _build_cmd(scarab_build, os.cpu_count())
+                    _build_cmd(scarab_build, os.cpu_count(), scarab_path if common else "/scarab")
             ]
 
         if stream_build:
@@ -790,120 +809,80 @@ def _scarab_repo_clean(scarab_path: str) -> bool:
     return len(dirty) == 0
 
 
-def _current_git_ref(scarab_path: str) -> str:
-    branch_name = None
-    try:
-        branch_name = (
-            subprocess.check_output(
-                ["git", "symbolic-ref", "--short", "HEAD"],
-                cwd=scarab_path,
-                text=True,
-                stderr=subprocess.DEVNULL,
-            )
-            .strip()
-        )
-    except subprocess.CalledProcessError:
-        branch_name = None
-
-    commit_hash = (
-        subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=scarab_path, text=True)
-        .strip()
-    )
-    return branch_name if branch_name else commit_hash
+SCARAB_BUILD_SLOTS = Path(os.environ.get("SCI_SCARAB_BUILD_SLOTS", "~/.cache/sci/scarab_build_slots")).expanduser()
+SCARAB_BUILD_SLOTS_MAX = int(os.environ.get("SCI_SCARAB_BUILD_SLOTS_MAX", "4"))
 
 
-def _stash_ref_for_message(scarab_path: str, message: str) -> Optional[str]:
-    try:
-        stash_list = subprocess.check_output(
-            ["git", "stash", "list", "--format=%gd\t%gs"],
-            cwd=scarab_path,
-            text=True,
-        )
-    except subprocess.CalledProcessError:
-        return None
+def _git(path, *args):
+    return subprocess.check_output(["git", *args], cwd=path, text=True, stderr=subprocess.PIPE).strip()
 
-    for line in stash_list.splitlines():
-        ref, _, subject = line.partition("\t")
-        if subject == message:
-            return ref.strip() or None
-    return None
+
+def _sync_submodules(src, dst):
+    """Check dst's submodules out at its commit's shas, cloned from src's checked-out submodules (local, no
+    network). Recursive. Each clone's git dir is inside dst: scarab's CMake runs `git submodule update` in the
+    build container, where only dst is mounted, and a git dir outside it (a worktree's) gets its core.worktree
+    rewritten to the container path."""
+    if not os.path.isfile(os.path.join(dst, ".gitmodules")):
+        return
+    subs = []
+    for line in _git(dst, "config", "-f", ".gitmodules", "--get-regexp", r"\.path$").splitlines():
+        key, sub = line.split()
+        if os.path.exists(os.path.join(src, sub, ".git")):
+            _git(dst, "config", f"{key[:-len('.path')]}.url", os.path.join(src, sub))
+            subs.append(sub)
+    if subs:
+        _git(dst, "-c", "protocol.file.allow=always", "submodule", "update", "--init", "-q", "--", *subs)
+    for sub in subs:
+        _sync_submodules(os.path.join(src, sub), os.path.join(dst, sub))
 
 
 @contextmanager
-def _temporary_scarab_checkout(scarab_path: str, target_ref: str, dbg_lvl: int):
-    original_ref = _current_git_ref(scarab_path)
-    stash_ref = None
-    stash_message = f"sci-temp-scarab-build-{os.getpid()}-{int(time.time())}"
+def _scarab_build_slot(scarab_path: str, target_hash: str, dbg_lvl: int):
+    """A local clone of scarab_path checked out at target_hash, held exclusively while building.
 
-    if not _scarab_repo_clean(scarab_path):
-        warn(
-            "Scarab repo has uncommitted changes; stashing them temporarily to build a hash-pinned binary.",
-            dbg_lvl,
-        )
+    Slots persist with their build trees, so a build only recompiles what differs from the slot's last commit;
+    the slot needing the fewest changed files is preferred. Concurrent builds take different slots, and the
+    user's own checkout is never touched."""
+    root = SCARAB_BUILD_SLOTS / hashlib.sha1(os.path.realpath(scarab_path).encode()).hexdigest()[:10]
+    root.mkdir(parents=True, exist_ok=True)
+
+    def changed_files(slot):
         try:
-            subprocess.run(
-                ["git", "stash", "push", "--include-untracked", "-m", stash_message],
-                cwd=scarab_path,
-                check=True,
-                capture_output=True,
-                text=True,
-            )
-        except subprocess.CalledProcessError as exc:
-            err(
-                f"Failed to stash local scarab changes before checkout: {exc.stderr or exc.stdout or exc}",
-                dbg_lvl,
-            )
-            raise RuntimeError("Unable to stash local scarab changes") from exc
-        stash_ref = _stash_ref_for_message(scarab_path, stash_message)
+            return len(_git(slot, "diff", "--name-only", "HEAD", target_hash).splitlines())
+        except subprocess.CalledProcessError:
+            return 1 << 30
 
+    slots = sorted((d for d in root.iterdir() if d.is_dir()), key=lambda d: changed_files(str(d)))
+    fd = slot = None
+    for d in slots:
+        fd = os.open(f"{d}.lock", os.O_CREAT | os.O_RDWR)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            slot = d
+            break
+        except BlockingIOError:
+            os.close(fd)
+    if slot is None and len(slots) < SCARAB_BUILD_SLOTS_MAX:
+        slot = root / f"slot{len(slots)}"
+        fd = os.open(f"{slot}.lock", os.O_CREAT | os.O_RDWR)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        if not slot.exists():
+            _git(scarab_path, "clone", "-q", "--no-checkout", os.path.realpath(scarab_path), str(slot))
+    elif slot is None:
+        slot = slots[0]
+        info(f"All {len(slots)} scarab build slots are busy; waiting for {slot}", dbg_lvl)
+        fd = os.open(f"{slot}.lock", os.O_CREAT | os.O_RDWR)
+        fcntl.flock(fd, fcntl.LOCK_EX)
     try:
-        subprocess.run(
-            ["git", "checkout", target_ref],
-            cwd=scarab_path,
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        yield
+        sha = _git(scarab_path, "rev-parse", f"{target_hash}^{{commit}}")
+        _git(str(slot), "fetch", "-q", os.path.realpath(scarab_path), sha)
+        _git(str(slot), "checkout", "-q", "--detach", "--force", sha)
+        _sync_submodules(scarab_path, str(slot))
+        info(f"Building {target_hash} in {slot}", dbg_lvl)
+        yield str(slot)
     finally:
-        checkout_error = None
-        try:
-            subprocess.run(
-                ["git", "checkout", original_ref],
-                cwd=scarab_path,
-                check=True,
-                capture_output=True,
-                text=True,
-            )
-        except subprocess.CalledProcessError as exc:
-            checkout_error = exc
-
-        if stash_ref:
-            try:
-                subprocess.run(
-                    ["git", "stash", "pop", stash_ref],
-                    cwd=scarab_path,
-                    check=True,
-                    capture_output=True,
-                    text=True,
-                )
-            except subprocess.CalledProcessError as exc:
-                err(
-                    "Failed to restore stashed scarab changes after building a hash-pinned binary. "
-                    f"Your changes remain in {stash_ref}.",
-                    dbg_lvl,
-                )
-                raise RuntimeError(
-                    f"Unable to restore stashed scarab changes automatically; recover them with `git stash pop {stash_ref}`"
-                ) from exc
-
-        if checkout_error is not None:
-            err(
-                f"Failed to restore scarab repository to {original_ref}: "
-                f"{checkout_error.stderr or checkout_error.stdout or checkout_error}",
-                dbg_lvl,
-            )
-            raise RuntimeError(f"Unable to restore scarab repo to {original_ref}") from checkout_error
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        os.close(fd)
 
 
 def _copy_atomic(src, dest) -> None:
@@ -1105,14 +1084,14 @@ def _build_missing_scarab_version(
 ) -> None:
     build_mode = scarab_build if scarab_build else "opt"
     warn(
-        f"Missing {bin_name}; checking out {target_hash} to build ({build_mode}) and cache it.",
+        f"Missing {bin_name}; building {target_hash} ({build_mode}) in a build slot and caching it.",
         dbg_lvl,
     )
     try:
-        with _temporary_scarab_checkout(scarab_path, target_hash, dbg_lvl):
+        with _scarab_build_slot(scarab_path, target_hash, dbg_lvl) as slot:
             build_scarab_binary(
                 user,
-                scarab_path,
+                slot,
                 build_mode,
                 docker_home,
                 docker_prefix,
@@ -1120,7 +1099,7 @@ def _build_missing_scarab_version(
                 dbg_lvl=dbg_lvl,
                 stream_build=True,
             )
-            built_bin = Path(scarab_path) / "src" / "build" / build_mode / "scarab"
+            built_bin = Path(slot) / "src" / "build" / build_mode / "scarab"
             if not built_bin.is_file():
                 raise RuntimeError(f"Expected scarab binary at {built_bin} after build.")
             cache_name = _cache_bin_name(bin_name, build_mode)
@@ -1129,19 +1108,19 @@ def _build_missing_scarab_version(
             _copy_atomic(built_bin, dest)
             info(f"Cached new scarab binary at {dest}", dbg_lvl)
             
-            built_pin_exec = Path(scarab_path) / "src" / "pin" / "pin_exec" / "obj-intel64" / "pin_exec.so"
+            built_pin_exec = Path(slot) / "src" / "pin" / "pin_exec" / "obj-intel64" / "pin_exec.so"
             if built_pin_exec.is_file():
                 pin_cache_name = _cache_bin_name(f"pin_exec_{bin_name}", build_mode)
                 pin_dest = Path(infra_dir) / "scarab_builds" / pin_cache_name
                 _copy_atomic(built_pin_exec, pin_dest)
             info(f"Cached new pin_exec binary at {pin_dest}", dbg_lvl)
-            _cache_in_pin_tool(scarab_path, infra_dir, f"pin_exec_in_pin_{bin_name}", build_mode, dbg_lvl)
+            _cache_in_pin_tool(slot, infra_dir, f"pin_exec_in_pin_{bin_name}", build_mode, dbg_lvl)
     except subprocess.CalledProcessError as exc:
         err(
-            f"Failed to checkout {target_hash} in scarab repository: {exc.stderr or exc.stdout or exc}",
+            f"Failed to check out {target_hash} in a scarab build slot: {exc.stderr or exc.stdout or exc}",
             dbg_lvl,
         )
-        raise RuntimeError(f"Unable to checkout {target_hash} in scarab repo") from exc
+        raise RuntimeError(f"Unable to check out {target_hash} in a scarab build slot") from exc
     except Exception:
         raise
 
