@@ -493,10 +493,13 @@ IN_PIN_BUILD = "if grep -q '^in_pin:' Makefile; then make in_pin -j{jobs}; fi"
 # Trees whose pin tool records the Pin kit it was built with (PIN_KIT_ID) rebuild only what changed; older
 # trees' dependency files name the previous kit's headers, so they still start clean.
 PIN_CLEAN = "{ grep -q PIN_KIT_ID pin/pin_exec/makefile.rules || make clean_pin_exec; }"
+# Compiler cache on the mounted home, shared by every build container (scarab uses it where installed).
+CCACHE_ENV = "export CCACHE_DIR=$HOME/.cache/ccache CCACHE_MAXSIZE=30G"
 
 
 def _build_cmd(scarab_build, jobs):
-    return f"cd /scarab/src && {PIN_CLEAN} && make {scarab_build} -j{jobs} && {IN_PIN_BUILD.format(jobs=jobs)}"
+    return (f"{CCACHE_ENV} && cd /scarab/src && {PIN_CLEAN} && make {scarab_build} -j{jobs} && "
+            f"{IN_PIN_BUILD.format(jobs=jobs)}")
 
 
 def _cache_in_pin_tool(scarab_path, infra_dir, cache_name, build_mode, dbg_lvl):
