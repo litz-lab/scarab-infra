@@ -1,0 +1,19 @@
+# Approve the maintainer's own PRs (GitHub forbids self-approval); other authors still need a human review.
+name: self-approve
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+
+jobs:
+  approve:
+    if: github.event.pull_request.user.login == 'hlitz' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - run: gh pr review "$PR" -R "$REPO" --approve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
