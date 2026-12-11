@@ -490,6 +490,13 @@ def remove_stale_containers(base: str, dbg_lvl: int = 1) -> None:
 # Scarab trees with an in_pin target also build the PIN tool with scarab inside it (obj-in-pin/pin_exec.so),
 # for configurations with "scarab_in_pin": true.
 IN_PIN_BUILD = "if grep -q '^in_pin:' Makefile; then make in_pin -j{jobs}; fi"
+# Trees whose pin tool records the Pin kit it was built with (PIN_KIT_ID) rebuild only what changed; older
+# trees' dependency files name the previous kit's headers, so they still start clean.
+PIN_CLEAN = "{ grep -q PIN_KIT_ID pin/pin_exec/makefile.rules || make clean_pin_exec; }"
+
+
+def _build_cmd(scarab_build, jobs):
+    return f"cd /scarab/src && {PIN_CLEAN} && make {scarab_build} -j{jobs} && {IN_PIN_BUILD.format(jobs=jobs)}"
 
 
 def _cache_in_pin_tool(scarab_path, infra_dir, cache_name, build_mode, dbg_lvl):
@@ -515,8 +522,7 @@ def build_scarab_binary(user, scarab_path, scarab_build, docker_home, docker_pre
         result = subprocess.run(
             f"{exe} --home {docker_home}:/home/{user} --bind {scarab_path}:/scarab "
             f"--bind {infra_dir}:{INFRA_MOUNT_TARGET}:ro {sif} /bin/bash -c "
-            f"'{setup} && cd /scarab/src && make clean_pin_exec && make {scarab_build} -j{os.cpu_count()} && "
-            f"{IN_PIN_BUILD.format(jobs=os.cpu_count())}'", shell=True)
+            f"'{setup} && {_build_cmd(scarab_build, os.cpu_count())}'", shell=True)
         if result.returncode != 0:
             raise RuntimeError("Scarab build returned with non-zero code")
         return
@@ -550,9 +556,7 @@ def build_scarab_binary(user, scarab_path, scarab_build, docker_home, docker_pre
                     f"{docker_container_name}",
                     "/bin/bash",
                     "-c",
-                    # the pin tool's dependency files name the Pin kit it was last built with
-                    f"cd /scarab/src && make clean_pin_exec && make {scarab_build} -j{os.cpu_count()} && "
-                    f"{IN_PIN_BUILD.format(jobs=os.cpu_count())}"
+                    _build_cmd(scarab_build, os.cpu_count())
             ]
 
         if stream_build:
