@@ -1466,7 +1466,7 @@ def prepare_simulation(user, scarab_path, scarab_build, docker_home, experiment_
         build_mode = scarab_build if scarab_build else "opt"
 
         binary_pattern = re.compile(
-            r"^scarab_([0-9a-fA-F]+)(?:_(\d+))?(?:\.(opt-avx|opt|dbg))?$"
+            r"^scarab_([0-9a-fA-F]+)(?:_(\d+))?(?:\.(opt-avx|opt-nolto|opt|dbg))?$"
         )
 
         # Make sure each requested scarab binary is present; build from git hash if missing

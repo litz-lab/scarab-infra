@@ -23,7 +23,7 @@ scarab-infra is a set of tools that automate the execution of Scarab simulations
    ```
    Provide the JSON filename (without extension) from `json/`. The build runs inside the correct Docker image and respects the `scarab_build` mode in the descriptor (defaults to `opt`).
 
-   Builds are incremental. `scarab_path` may be a git worktree, so each line of work can keep its own checkout and build tree. A `scarab_<hash>` binary missing from `scarab_builds/` is built in a persistent build slot (a local clone under `~/.cache/sci/scarab_build_slots`, up to `SCI_SCARAB_BUILD_SLOTS_MAX`=4), never in `scarab_path`: concurrent builds take different slots, and each reuses the slot whose last build differs least.
+   Builds are incremental. `scarab_path` may be a git worktree, so each line of work can keep its own checkout and build tree. A `scarab_<hash>` binary missing from `scarab_builds/` is built in a persistent build slot (a local clone under `~/.cache/sci/scarab_build_slots`, up to `SCI_SCARAB_BUILD_SLOTS_MAX`=4), never in `scarab_path`: concurrent builds take different slots, and each reuses the slot whose last build differs least. For IPC/assert validation runs, `scarab_build: "opt-nolto"` skips link-time optimization (identical simulation results, much faster link); keep `opt` for simulator-speed measurements.
 
 4. **Run simulations**
    ```
