@@ -489,7 +489,7 @@ def remove_stale_containers(base: str, dbg_lvl: int = 1) -> None:
 
 
 # Scarab trees with an in_pin target also build the PIN tool with scarab inside it (obj-in-pin/pin_exec.so),
-# for configurations with "scarab_in_pin": true.
+# when a configuration has "scarab_in_pin": true.
 IN_PIN_BUILD = "if grep -q '^in_pin:' Makefile; then make in_pin -j{jobs}; fi"
 # Trees whose pin tool records the Pin kit it was built with (PIN_KIT_ID) rebuild only what changed; older
 # trees' dependency files name the previous kit's headers, so they still start clean.
@@ -498,10 +498,11 @@ PIN_CLEAN = "{ grep -q PIN_KIT_ID pin/pin_exec/makefile.rules || make clean_pin_
 CCACHE_ENV = "export CCACHE_DIR=$HOME/.cache/ccache CCACHE_MAXSIZE=30G"
 
 
-def _build_cmd(scarab_build, jobs, src_root="/scarab"):
+def _build_cmd(scarab_build, jobs, src_root, in_pin):
     # Paths relative to the checkout, so a worktree (built at its host path) hits what /scarab builds cached
-    return (f"{CCACHE_ENV} CCACHE_BASEDIR={src_root} CCACHE_NOHASHDIR=1 && cd {src_root}/src && {PIN_CLEAN} && "
-            f"make {scarab_build} -j{jobs} && {IN_PIN_BUILD.format(jobs=jobs)}")
+    cmd = (f"{CCACHE_ENV} CCACHE_BASEDIR={src_root} CCACHE_NOHASHDIR=1 && cd {src_root}/src && {PIN_CLEAN} && "
+           f"make {scarab_build} -j{jobs}")
+    return f"{cmd} && {IN_PIN_BUILD.format(jobs=jobs)}" if in_pin else cmd
 
 
 def _git_common_dir(scarab_path):
@@ -524,7 +525,8 @@ def _cache_in_pin_tool(scarab_path, infra_dir, cache_name, build_mode, dbg_lvl):
     info(f"Cached scarab-in-PIN tool as {name}", dbg_lvl)
 
 
-def build_scarab_binary(user, scarab_path, scarab_build, docker_home, docker_prefix, infra_dir, dbg_lvl=1, stream_build=False):
+def build_scarab_binary(user, scarab_path, scarab_build, docker_home, docker_prefix, infra_dir, dbg_lvl=1, stream_build=False,
+                        in_pin=False):
     local_uid = os.getuid()
     local_gid = os.getgid()
 
@@ -539,7 +541,7 @@ def build_scarab_binary(user, scarab_path, scarab_build, docker_home, docker_pre
         result = subprocess.run(
             f"{exe} --home {docker_home}:/home/{user} --bind {scarab_path}:/scarab {git_bind}"
             f"--bind {infra_dir}:{INFRA_MOUNT_TARGET}:ro {sif} /bin/bash -c "
-            f"'{setup} && {_build_cmd(scarab_build, os.cpu_count(), scarab_path if common else '/scarab')}'",
+            f"'{setup} && {_build_cmd(scarab_build, os.cpu_count(), scarab_path if common else '/scarab', in_pin)}'",
             shell=True)
         if result.returncode != 0:
             raise RuntimeError("Scarab build returned with non-zero code")
@@ -578,7 +580,7 @@ def build_scarab_binary(user, scarab_path, scarab_build, docker_home, docker_pre
                     f"{docker_container_name}",
                     "/bin/bash",
                     "-c",
-                    _build_cmd(scarab_build, os.cpu_count(), scarab_path if common else "/scarab")
+                    _build_cmd(scarab_build, os.cpu_count(), scarab_path if common else "/scarab", in_pin)
             ]
 
         if stream_build:
@@ -1081,6 +1083,7 @@ def _build_missing_scarab_version(
     docker_prefix: str,
     infra_dir: str,
     dbg_lvl: int,
+    in_pin: bool = False,
 ) -> None:
     build_mode = scarab_build if scarab_build else "opt"
     warn(
@@ -1098,6 +1101,7 @@ def _build_missing_scarab_version(
                 infra_dir,
                 dbg_lvl=dbg_lvl,
                 stream_build=True,
+                in_pin=in_pin,
             )
             built_bin = Path(slot) / "src" / "build" / build_mode / "scarab"
             if not built_bin.is_file():
@@ -1114,7 +1118,8 @@ def _build_missing_scarab_version(
                 pin_dest = Path(infra_dir) / "scarab_builds" / pin_cache_name
                 _copy_atomic(built_pin_exec, pin_dest)
             info(f"Cached new pin_exec binary at {pin_dest}", dbg_lvl)
-            _cache_in_pin_tool(slot, infra_dir, f"pin_exec_in_pin_{bin_name}", build_mode, dbg_lvl)
+            if in_pin:
+                _cache_in_pin_tool(slot, infra_dir, f"pin_exec_in_pin_{bin_name}", build_mode, dbg_lvl)
     except subprocess.CalledProcessError as exc:
         err(
             f"Failed to check out {target_hash} in a scarab build slot: {exc.stderr or exc.stdout or exc}",
@@ -1191,7 +1196,8 @@ def _touch_cache_hit(path, dbg_lvl=1):
         info(f"Could not refresh mtime on {path}: {exc}", dbg_lvl)
 
 
-def rebuild_scarab(infra_dir, scarab_path, user, docker_home, docker_prefix, scarab_githash, scarab_build, stream_build=False, dbg_lvl=1):
+def rebuild_scarab(infra_dir, scarab_path, user, docker_home, docker_prefix, scarab_githash, scarab_build, stream_build=False, dbg_lvl=1,
+                   in_pin=False):
     build_mode = scarab_build if scarab_build else "opt"
     current_cache_name = _cache_bin_name("scarab_current", build_mode)
     current_scarab_bin = f"{infra_dir}/scarab_builds/{current_cache_name}"
@@ -1239,18 +1245,24 @@ def rebuild_scarab(infra_dir, scarab_path, user, docker_home, docker_prefix, sca
                 except OSError:
                     hash_tag_matches = False
 
-                if diff_matches and hash_tag_matches:
+                # obj-in-pin is only rebuilt by builds that asked for it
+                in_pin_tool = f"{scarab_path}/src/pin/pin_exec/obj-in-pin/pin_exec.so"
+                in_pin_ok = not in_pin or (os.path.isfile(in_pin_tool)
+                                           and os.path.getmtime(in_pin_tool) >= os.path.getmtime(scarab_bin))
+                if diff_matches and hash_tag_matches and in_pin_ok:
                     print("Found recent Scarab binary, no build required")
                     _touch_cache_hit(current_scarab_bin, dbg_lvl)
                     prune_scarab_builds(infra_dir, dbg_lvl=dbg_lvl)
                     return
+                if not in_pin_ok:
+                    rebuild_reasons.append("a scarab_in_pin configuration needs the in_pin tool rebuilt")
                 if result.returncode == 1 or not hash_tag_matches:
                     info("Cached scarab_current differs from repo binary; rebuilding.", dbg_lvl)
                     if result.returncode == 1:
                         rebuild_reasons.append("cached scarab_current differs from repo binary")
                     if not hash_tag_matches:
                         rebuild_reasons.append("cached scarab_current symlink does not match current git hash")
-                else:
+                elif result.returncode != 0:
                     warn(
                         f"Could not compare cached vs repo scarab binary (diff exit {result.returncode}); rebuilding.",
                         dbg_lvl,
@@ -1281,6 +1293,7 @@ def rebuild_scarab(infra_dir, scarab_path, user, docker_home, docker_prefix, sca
             infra_dir,
             dbg_lvl=dbg_lvl,
             stream_build=stream_build,
+            in_pin=in_pin,
         )
 
         if not os.path.isfile(scarab_bin):
@@ -1389,8 +1402,9 @@ def rebuild_scarab(infra_dir, scarab_path, user, docker_home, docker_prefix, sca
             if os.path.isfile(pin_exec_src):
                 pin_cache = githash_name.replace("scarab_", "pin_exec_scarab_", 1)
                 _copy_atomic(pin_exec_src, f"{infra_dir}/scarab_builds/{pin_cache}")
-            _cache_in_pin_tool(scarab_path, infra_dir, githash_name.replace("scarab_", "pin_exec_in_pin_scarab_", 1),
-                               None, dbg_lvl)
+            if in_pin:
+                _cache_in_pin_tool(scarab_path, infra_dir,
+                                   githash_name.replace("scarab_", "pin_exec_in_pin_scarab_", 1), None, dbg_lvl)
             current_path = Path(current_scarab_bin)
             if current_path.exists() or current_path.is_symlink():
                 current_path.unlink()
@@ -1427,7 +1441,8 @@ def rebuild_scarab(infra_dir, scarab_path, user, docker_home, docker_prefix, sca
 #           architecture - Architecture name
 #
 # Outputs:  scarab githash
-def prepare_simulation(user, scarab_path, scarab_build, docker_home, experiment_name, architecture, docker_prefix_list, infra_dir, scarab_binaries, interactive_shell=False, dbg_lvl=1, stream_build=False, rebuild_hint=None):
+def prepare_simulation(user, scarab_path, scarab_build, docker_home, experiment_name, architecture, docker_prefix_list, infra_dir, scarab_binaries, interactive_shell=False, dbg_lvl=1, stream_build=False, rebuild_hint=None,
+                       in_pin=False):
     # prepare docker images
     image_tag_list = []
     try:
@@ -1477,7 +1492,8 @@ def prepare_simulation(user, scarab_path, scarab_build, docker_home, experiment_
 
             cache_name = _cache_bin_name(bin_name, build_mode)
             scarab_ver = f"{infra_dir}/scarab_builds/{cache_name}"
-            if os.path.isfile(scarab_ver):
+            in_pin_tool = f"{infra_dir}/scarab_builds/{_cache_bin_name(f'pin_exec_in_pin_{bin_name}', build_mode)}"
+            if os.path.isfile(scarab_ver) and (not in_pin or os.path.isfile(in_pin_tool)):
                 info(f"Scarab binary named {bin_name} found in cache!", dbg_lvl)
                 continue
 
@@ -1502,6 +1518,7 @@ def prepare_simulation(user, scarab_path, scarab_build, docker_home, experiment_
                 docker_prefix,
                 infra_dir,
                 dbg_lvl,
+                in_pin=in_pin,
             )
             note(f"Scarab version {target_hash} built successfully!", dbg_lvl)
 
@@ -1549,6 +1566,7 @@ def prepare_simulation(user, scarab_path, scarab_build, docker_home, experiment_
                     scarab_build,
                     stream_build=stream_build,
                     dbg_lvl=dbg_lvl,
+                    in_pin=in_pin,
                 )
 
         # Copy architectural params to scarab/src
