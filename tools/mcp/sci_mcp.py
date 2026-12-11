@@ -90,6 +90,17 @@ QUERY_TOOLS = {
             top={"type": "integer", "description": "Functions taken from each configuration's top (default 15)."})},
         lambda a: sci_query.perf_breakdown(REPO, a["descriptor"], a.get("configs"), a.get("workload"),
                                            a.get("simpoint"), a.get("baseline"), int(a.get("top") or 15))),
+    "sci_pcprof_top": (
+        "Per-PC profile of a sweep run with --pc_profile 1: per configuration and workload, the PCs with the most "
+        "of one pcprof.csv column (SimPoint-weighted sum over simpoints), with share, cumulative share, and how many "
+        "PCs cover 50%/90%. Use this instead of reading pcprof.csv files.",
+        {"type": "object", "required": ["descriptor", "column"], "properties": dict(
+            DESC_SCHEMA["properties"], **FILTER_PROPS,
+            column={"type": "string", "description": "pcprof.csv column to rank PCs by, e.g. 'misp_exec' or 'recov_fe'."},
+            extra={"type": "array", "items": {"type": "string"}, "description": "Other pcprof.csv columns to show per PC."},
+            top={"type": "integer", "description": "PCs listed per workload (default 20)."})},
+        lambda a: sci_query.pcprof_top(REPO, a["descriptor"], a["column"], a.get("configs"), a.get("workload"),
+                                       a.get("simpoint"), int(a.get("top") or 20), a.get("extra"))),
 }
 
 

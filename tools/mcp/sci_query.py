@@ -151,3 +151,60 @@ def perf_breakdown(repo, descriptor, configs=None, workload=None, simpoint=None,
     for s in syms:
         lines.append(f"| {s} | " + " | ".join(f"{prof[c][s]:.2f}" if s in prof[c] else "-" for c in cfgs) + " |")
     return False, "\n".join(lines)
+
+
+def pcprof_top(repo, descriptor, column, configs=None, workload=None, simpoint=None, top=20, extra=None):
+    """Per workload, the PCs with the most `column` in pcprof.csv (run with --pc_profile 1), SimPoint-weighted."""
+    exp, desc_cfgs = experiment_dir(repo, descriptor)
+    path = exp / "collected_stats.csv"
+    if not path.is_file():
+        return True, f"no {path}; run sci_collect_stats first (it holds the SimPoint weights)"
+    with path.open(newline="") as f:
+        rd = csv.reader(f)
+        cols = _columns(next(rd))
+        weight = next([float(x or "nan") for x in r[3:]] for r in rd if r[0] == "Weight")
+    cfgs = [c for c in (configs or desc_cfgs) if any(col[0] == c for col in cols)]
+    extra = [e for e in (extra or []) if e != column]
+    out = []
+    for c in cfgs:
+        acc, missing = {}, 0  # workload -> pc -> [cf, column, *extra]
+        for i in _select(cols, [c], workload, simpoint):
+            _, w, s = cols[i]
+            p = exp / c / w / s / "pcprof.csv"
+            if not p.is_file():
+                missing += 1
+                continue
+            with p.open(newline="") as f:
+                for r in csv.DictReader(f):
+                    v = float(r[column]) * weight[i]
+                    if not v and not any(float(r[e]) for e in extra):
+                        continue
+                    rec = acc.setdefault(w, {}).setdefault(r["pc"], [r["cf"], 0.0] + [0.0] * len(extra))
+                    rec[1] += v
+                    for k, e in enumerate(extra):
+                        rec[2 + k] += float(r[e]) * weight[i]
+        if missing:
+            out.append(f"{c}: {missing} simpoints have no pcprof.csv (was --pc_profile 1 set?)")
+        for w in sorted(acc):
+            pcs = sorted(acc[w].items(), key=lambda kv: -kv[1][1])
+            tot = sum(r[1] for _, r in pcs)
+            if not tot:
+                continue
+            n_pcs = sum(1 for _, r in pcs if r[1])
+            run, prefix = 0.0, []
+            for _, r in pcs:
+                run += r[1]
+                prefix.append(run)
+            need = lambda frac: next(k + 1 for k, v in enumerate(prefix) if v >= frac * tot)
+            hdr = ["pc", "cf", column, "share", "cum"] + extra
+            lines = [f"### {c} {w}: {column} total {tot:.6g} over {n_pcs} PCs; 50% in {need(0.5)}, 90% in {need(0.9)} PCs",
+                     "| " + " | ".join(hdr) + " |", "|" + "---|" * len(hdr)]
+            cum = 0.0
+            for pc, r in pcs[:min(top, n_pcs)]:
+                cum += r[1]
+                lines.append(f"| {pc} | {r[0]} | {_fmt(r[1])} | {100 * r[1] / tot:.1f}% | {100 * cum / tot:.1f}% | "
+                             + " | ".join(_fmt(x) for x in r[2:]) + " |")
+            out.append("\n".join(lines))
+    if not out:
+        return True, f"no nonzero '{column}' in any pcprof.csv"
+    return False, "\n\n".join(out)
