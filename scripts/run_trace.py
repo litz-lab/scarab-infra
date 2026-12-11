@@ -67,8 +67,8 @@ def verify_descriptor(descriptor_data, workload_db_path, open_shell=False, dbg_l
         exit(1)
 
     # Check the scarab build mode
-    if descriptor_data["scarab_build"] != None and descriptor_data["scarab_build"] not in ('opt', 'opt-avx', 'dbg'):
-        err("Need a valid scarab build mode ('opt', 'opt-avx', 'dbg', or null). Set in descriptor file under 'scarab_build'", dbg_lvl)
+    if descriptor_data["scarab_build"] != None and descriptor_data["scarab_build"] not in ('opt', 'opt-avx', 'opt-nolto', 'dbg'):
+        err("Need a valid scarab build mode ('opt', 'opt-avx', 'opt-nolto', 'dbg', or null). Set in descriptor file under 'scarab_build'", dbg_lvl)
         exit(1)
 
     # Check trace doesn't already exists

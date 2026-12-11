@@ -1520,8 +1520,8 @@ def run_build_scarab(descriptor_name: str) -> int:
         raise StepError("Unable to determine docker image from descriptor simulations.")
 
     build_mode: str = descriptor.get("scarab_build") or "opt"
-    if build_mode not in {"opt", "opt-avx", "dbg"}:
-        raise StepError("Build mode must be 'opt', 'opt-avx', or 'dbg'.")
+    if build_mode not in {"opt", "opt-avx", "opt-nolto", "dbg"}:
+        raise StepError("Build mode must be 'opt', 'opt-avx', 'opt-nolto', or 'dbg'.")
 
     user = getpass.getuser()
 
