@@ -703,7 +703,8 @@ def run_simulation(user, descriptor_data, workloads_data, infra_dir, descriptor_
         experiment_dir = f"{descriptor_data['root_dir']}/simulations/{experiment_name}"
 
         try:
-            scarab_githash, image_tag_list = prepare_simulation(user, scarab_path, scarab_build, descriptor_data['root_dir'], experiment_name, architecture, docker_prefix_list, infra_dir, scarab_binaries, False, dbg_lvl)
+            scarab_githash, image_tag_list = prepare_simulation(user, scarab_path, scarab_build, descriptor_data['root_dir'], experiment_name, architecture, docker_prefix_list, infra_dir, scarab_binaries, False, dbg_lvl,
+                                                               in_pin=any(c.get("scarab_in_pin") for c in configs.values()))
         except RuntimeError as e:
             # This error prints a message. Now stop execution
             return
