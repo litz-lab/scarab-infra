@@ -23,7 +23,7 @@ CSV layout (conceptually):
 """
 
 import argparse
-from typing import List
+from typing import List, NamedTuple, Optional, Tuple
 import pandas as pd
 import matplotlib.pyplot as plt
 from functools import reduce
@@ -1134,7 +1134,11 @@ class stat_aggregator:
         if not tasks:
             raise RuntimeError("Descriptor expands to zero simulation runs; nothing to collect.")
         # ---------------------------------------------------------------------
-        # Step 4: Build a canonical stat schema for the entire CSV.
+        # Step 4: Read every simpoint once and build a canonical stat schema for the entire CSV.
+        #
+        # Workers parse the simpoints in parallel and keep each one's stat names, groups and values.
+        # The union of names is built afterwards in task order (not completion order), so the rows
+        # keep the first-seen order of a serial read.
         #
         # We must union stats across all tasks (not just the first one), otherwise
         # stats present only in later configs/simpoints are dropped from the output CSV.
@@ -1146,17 +1150,63 @@ class stat_aggregator:
 
 
         config0, suite0, subsuite0, workload0, cid0 = tasks[0]
-        sim_dir0 = f"{simulations_path}{experiment_name}/{config0}/{suite0}/{subsuite0}/{workload0}/{cid0}/"
-        task_sim_dirs = [
-            (f"{simulations_path}{experiment_name}/{conf}/{suite}/{subsuite}/{workload}/{cid}/", (conf, suite, subsuite, workload, cid))
-            for (conf, suite, subsuite, workload, cid) in tasks
+        n_cols = len(tasks)
+
+        jobs_int = 1
+        try:
+            jobs_int = int(jobs) if jobs is not None else 1
+        except Exception:
+            jobs_int = 1
+
+        read_items = [
+            (col_idx, f"{simulations_path}{experiment_name}/{conf}/{suite}/{subsuite}/{workload}/{cid}/", (conf, suite, subsuite, workload, cid))
+            for col_idx, (conf, suite, subsuite, workload, cid) in enumerate(tasks)
         ]
 
+        # Start the pool
+        if jobs_int > 1 and n_cols > 1:
+            n_workers = min(jobs_int, n_cols)
+            if n_workers < 1:
+                n_workers = 1
+
+            # Prefer fork on Linux for lower overhead; fall back otherwise.
+            try:
+                ctx = multiprocessing.get_context("fork")
+            except Exception:
+                ctx = multiprocessing.get_context()
+
+            chunksize = max(1, n_cols // (n_workers * 4))
+            with ctx.Pool(processes=n_workers, initializer=_mp_init_simpoint_reader) as pool:
+                read_results = list(pool.imap_unordered(_mp_read_simpoint, read_items, chunksize=chunksize))
+        else:
+            _mp_init_simpoint_reader()
+            read_results = [_mp_read_simpoint(item) for item in read_items]
+
+        # Put the results back in column order
+        reads = [None] * n_cols
+        stat_lists_by_id = {}  # stat_list_id -> (stat names, groups)
+        for read in read_results:
+            if read.error is not None:
+                raise RuntimeError(
+                    f"Failed to collect simpoint column {read.col_idx} from {read_items[read.col_idx][1]}: {read.error}"
+                )
+            if read.stat_list is not None:
+                stat_lists_by_id[read.stat_list_id] = read.stat_list
+            reads[read.col_idx] = read
+        read_results = None
+
+        # Merge the stat names in task order
         known_stats = []
         known_stats_set = set()
         groups_by_stat = {}
-        for sim_dir, identifier in task_sim_dirs:
-            stats_i, _, groups_i = self.load_simpoint(sim_dir, identifier, return_stats_and_data=True)
+        merged_stat_list_ids = set()
+        for read, identifier in zip(reads, tasks):
+            self.files_not_found.extend([identifier] * read.missing_files)
+            # A stat list already merged adds no new stats.
+            if read.stat_list_id in merged_stat_list_ids:
+                continue
+            merged_stat_list_ids.add(read.stat_list_id)
+            stats_i, groups_i = stat_lists_by_id[read.stat_list_id]
             for stat_name, group_id in zip(stats_i, groups_i):
                 if stat_name in known_stats_set:
                     continue
@@ -1183,26 +1233,20 @@ class stat_aggregator:
         groups0 = [groups_by_stat[stat_name] for stat_name in known_stats]
 
         n_stats = len(known_stats)
-        n_cols = len(tasks)
         # ---------------------------------------------------------------------
         # Step 5: Allocate the main (n_stats x n_tasks) numeric matrix.
         #
         # - rows: stat index in `known_stats`
         # - cols: task index in `tasks`
         #
-        # When jobs>1 we allocate this in SharedMemory so workers can fill columns in-place.
+        # When jobs>1 we allocate this in SharedMemory so the CSV writer workers can read it.
         # ---------------------------------------------------------------------
 
 
         # Allocate the main stats matrix.
-        # If collecting in parallel, back it with shared memory so worker processes can fill columns in-place.
+        # If writing in parallel, back it with shared memory so worker processes can read rows in-place.
         shm = None
         nan = float("nan")
-        jobs_int = 1
-        try:
-            jobs_int = int(jobs) if jobs is not None else 1
-        except Exception:
-            jobs_int = 1
 
         if jobs_int > 1 and n_cols > 1:
             try:
@@ -1226,15 +1270,6 @@ class stat_aggregator:
             values = np.full((n_stats, n_cols), nan, dtype=np.float64)
 
         stat_to_row = {s: i for i, s in enumerate(known_stats)}
-        # Build per-component schemas from simpoint0 to accelerate subsequent simpoint parsing.
-        component_schemas = self._build_component_csv_schemas(sim_dir0, stat_to_row)
-        self.load_simpoint_into(
-            sim_dir0,
-            stat_to_row,
-            values[:, 0],
-            schema_cache=component_schemas,
-            clear_column=False,
-        )
         # ---------------------------------------------------------------------
         # Step 6: Prepare metadata rows (written after the stat rows).
         #
@@ -1261,13 +1296,8 @@ class stat_aggregator:
         meta["Collect Failed"][0] = (config0, suite0, subsuite0, workload0, cid0) in self.files_not_found
 
 
-        # Precompute simpoint directory paths for all columns and fill metadata (cheap, keep in main process).
-        sim_dirs = [None] * n_cols
-        sim_dirs[0] = sim_dir0
-
+        # Fill metadata for the remaining columns (cheap, keep in main process).
         for j, (conf, suite, subsuite, workload, cid) in enumerate(tasks[1:], start=1):
-            sim_dirs[j] = task_sim_dirs[j][0]
-
             w, s = self.get_simpoint_info(
                 cid,
                 workload,
@@ -1286,65 +1316,22 @@ class stat_aggregator:
             meta["Weight"][j] = w
             meta["Collect Failed"][j] = (conf, suite, subsuite, workload, cid) in self.files_not_found
         # ---------------------------------------------------------------------
-        # Step 7: Fill the matrix with all remaining simpoint columns.
+        # Step 7: Fill the matrix with the values kept from Step 4.
         #
-        # Serial mode: parse each simpoint in the main process.
-        # Parallel mode: worker processes attach to SharedMemory and fill columns concurrently.
+        # Rows are looked up once per stat list; host (perf_stat) values are written last.
         # ---------------------------------------------------------------------
 
-        # Fill values matrix: serial or parallel
-        if jobs_int > 1 and n_cols > 1:
-            work_items = [(j, sim_dirs[j]) for j in range(1, n_cols)]
-            n_workers = min(jobs_int, len(work_items))
-            if n_workers < 1:
-                n_workers = 1
-
-            # Prefer fork on Linux for lower overhead; fall back otherwise.
-            try:
-                ctx = multiprocessing.get_context("fork")
-            except Exception:
-                ctx = multiprocessing.get_context()
-
-            chunksize = max(1, len(work_items) // (n_workers * 4))
-
-            with ctx.Pool(
-                processes=n_workers,
-                initializer=_mp_init_shared_collector,
-                initargs=(
-                    shm.name,
-                    values.shape,
-                    values.dtype.str,
-                    stat_to_row,
-                    component_schemas,
-                    True,   # load_ramulator
-                    True,   # ignore_duplicates
-                ),
-            ) as pool:
-                errors = []
-                for res in pool.imap_unordered(_mp_fill_simpoint_column, work_items, chunksize=chunksize):
-                    if res is not None:
-                        errors.append(res)
-
-            if errors:
-                # Avoid leaking shared memory if we error out before writing the CSV.
-                if shm is not None:
-                    try:
-                        shm.close()
-                        shm.unlink()
-                    except Exception:
-                        pass
-
-                col_idx, sim_dir, err = errors[0]
-                raise RuntimeError(f"Failed to collect simpoint column {col_idx} from {sim_dir}: {err}")
-        else:
-            for j in range(1, n_cols):
-                self.load_simpoint_into(
-                    sim_dirs[j],
-                    stat_to_row,
-                    values[:, j],
-                    schema_cache=component_schemas,
-                    clear_column=False,
-                )
+        rows_by_stat_list_id = {}
+        for col_idx, read in enumerate(reads):
+            rows = rows_by_stat_list_id.get(read.stat_list_id)
+            if rows is None:
+                stats_i, _ = stat_lists_by_id[read.stat_list_id]
+                rows = np.array([stat_to_row[stat_name] for stat_name in stats_i], dtype=np.intp)
+                rows_by_stat_list_id[read.stat_list_id] = rows
+            values[rows, col_idx] = read.values
+            for host_stat, host_value in read.host_values:
+                values[stat_to_row[host_stat], col_idx] = host_value
+        reads = None
 
         colnames = [f"{conf} {suite}/{subsuite}/{workload} {cid}" for (conf, suite, subsuite, workload, cid) in tasks]
 
@@ -2716,7 +2703,7 @@ class stat_aggregator:
 #
 # `multiprocessing.Pool` can only execute *module-level* callables (they must be picklable).
 # These helpers coordinate two parallel phases:
-#   1) collecting simpoint columns into SharedMemory,
+#   1) reading each simpoint once (stat names, groups and values),
 #   2) (optionally) writing the base CSV stat rows in parallel as ordered part files.
 
 # These must be module-level functions so `multiprocessing.Pool` can pickle them.
@@ -2728,6 +2715,57 @@ _MP_STAT_TO_ROW = None
 _MP_SCHEMAS = None
 _MP_LOAD_RAMULATOR = True
 _MP_IGNORE_DUPS = True
+
+
+class _SimpointRead(NamedTuple):
+    """One simpoint parsed by `_mp_read_simpoint`."""
+    col_idx: int
+    stat_list_id: Optional[Tuple[int, int]]  # which stat list (names and groups, in file order) values follows; (worker pid, the worker's index for that list)
+    stat_list: Optional[Tuple[list, list]]  # (names, groups), sent only the first time a reader sees the list
+    values: Optional[np.ndarray]  # in stat list order
+    host_values: list  # (HOST_* stat, value) pairs from perf_stat.txt
+    missing_files: int  # stat CSVs not found, one files_not_found entry each
+    error: Optional[str]
+
+
+_READ_STAT_LIST_IDS = None  # (names, groups) -> reader-local index
+
+
+def _mp_init_simpoint_reader() -> None:
+    """Pool initializer: an empty stat-list registry per reader."""
+    global _READ_STAT_LIST_IDS
+    _READ_STAT_LIST_IDS = {}
+
+
+def _mp_read_simpoint(arg) -> _SimpointRead:
+    """Worker: parse one simpoint once, keeping its stat names, groups and values.
+
+    Most simpoints share a stat list, so each reader sends a list only the first time and its ID afterwards.
+    """
+    col_idx, sim_dir, identifier = arg
+    try:
+        aggregator = stat_aggregator()  # load_simpoint records each missing stat file in its files_not_found
+        names, data, groups = aggregator.load_simpoint(sim_dir, identifier, return_stats_and_data=True)
+        missing_files = len(aggregator.files_not_found)
+
+        host_values = []
+        for host_stat, event in ((HOST_INSTRUCTIONS, "instructions"), (HOST_CYCLES, "cycles")):
+            host_count = read_perf_stat_instructions(sim_dir, event)
+            if host_count is not None:
+                host_values.append((host_stat, host_count))
+        host_values.extend(read_perf_stat_topdown(sim_dir).items())
+
+        stat_list_tuple = (tuple(names), tuple(groups))
+        local_id = _READ_STAT_LIST_IDS.get(stat_list_tuple)
+        stat_list = None
+        if local_id is None:
+            local_id = len(_READ_STAT_LIST_IDS)
+            _READ_STAT_LIST_IDS[stat_list_tuple] = local_id
+            stat_list = (names, groups)
+        return _SimpointRead(col_idx, (os.getpid(), local_id), stat_list,
+                             np.asarray(data, dtype=np.float64), host_values, missing_files, None)
+    except (Exception, SystemExit) as exc:  # load_simpoint calls exit(1) on unresolvable duplicates
+        return _SimpointRead(col_idx, None, None, None, [], 0, repr(exc))
 
 
 
