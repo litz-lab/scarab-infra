@@ -23,7 +23,7 @@ CSV layout (conceptually):
 """
 
 import argparse
-from typing import List
+from typing import List, NamedTuple, Optional, Tuple
 import pandas as pd
 import matplotlib.pyplot as plt
 from functools import reduce
@@ -562,436 +562,6 @@ class stat_aggregator:
         return data, group
 
 
-    def _build_component_csv_schemas(self, sim_dir0: str, stat_to_row: dict, verify_k: int = None):
-        """Build per-component CSV schemas from simpoint0.
-
-        A schema maps each non-empty data line in a component CSV (excluding the first pseudo-header line)
-        to a row index in the output matrix (or -1 if the stat is not in `stat_to_row`).
-
-        We also record the stat name of every line (or the first verify_k) to validate that ordering
-        hasn't changed: binaries from different commits can emit the same number of stats in a different
-        order, and checking only a few leading names then assigns values to the wrong stats.
-        If a schema looks unsafe (e.g., duplicates within the file), we mark it so we can fall back
-        to the robust parser for that file to preserve behavior and warnings.
-        """
-        schemas = {}
-        for file in stat_files:
-            filename = f"{sim_dir0}{file}"
-            try:
-                with open(filename, "r", buffering=512 * 512, newline="") as f:
-                    _ = f.readline()  # skip pseudo-header
-                    row_indices = []
-                    check_stats = []
-                    seen_stats = set()
-                    has_dups = False
-
-                    for line in f:
-                        if not line:
-                            continue
-                        line = line.strip()
-                        if not line:
-                            continue
-
-                        parts = line.split(",", 2)
-                        if len(parts) < 3:
-                            continue
-                        stat = parts[0].strip()
-                        if not stat:
-                            continue
-
-                        if verify_k is None or len(check_stats) < verify_k:
-                            check_stats.append(stat)
-
-                        if stat in seen_stats:
-                            has_dups = True
-                        else:
-                            seen_stats.add(stat)
-
-                        row_idx = stat_to_row.get(stat)
-                        row_indices.append(row_idx if row_idx is not None else -1)
-
-                schemas[file] = {
-                    "row_indices": row_indices,
-                    "check_stats": check_stats,
-                    "has_dups": has_dups,
-                }
-            except FileNotFoundError:
-                # Some components may be absent; match old behavior by skipping missing files.
-                continue
-
-        # Build schemas for alt DFE stat files (same logic with ALT prefix)
-        for alt_file, bp_id in _discover_alt_stat_files(sim_dir0):
-            alt_prefix = f"ALT{bp_id}_"
-            filename = f"{sim_dir0}{alt_file}"
-            try:
-                with open(filename, "r", buffering=512 * 512, newline="") as f:
-                    _ = f.readline()  # skip pseudo-header
-                    row_indices = []
-                    check_stats = []
-                    seen_stats = set()
-                    has_dups = False
-
-                    for line in f:
-                        if not line:
-                            continue
-                        line = line.strip()
-                        if not line:
-                            continue
-
-                        parts = line.split(",", 2)
-                        if len(parts) < 3:
-                            continue
-                        stat = alt_prefix + parts[0].strip()
-                        if not stat:
-                            continue
-
-                        if verify_k is None or len(check_stats) < verify_k:
-                            check_stats.append(stat)
-
-                        if stat in seen_stats:
-                            has_dups = True
-                        else:
-                            seen_stats.add(stat)
-
-                        row_idx = stat_to_row.get(stat)
-                        row_indices.append(row_idx if row_idx is not None else -1)
-
-                schemas[alt_file] = {
-                    "row_indices": row_indices,
-                    "check_stats": check_stats,
-                    "has_dups": has_dups,
-                    "alt_prefix": alt_prefix,
-                }
-            except FileNotFoundError:
-                continue
-
-        return schemas
-
-    def load_simpoint_into(
-        self,
-        path: str,
-        stat_to_row: dict,
-        out_col,
-        *,
-        load_ramulator: bool = True,
-        ignore_duplicates: bool = True,
-        clear_column: bool = True,
-        schema_cache: dict = None,
-    ) -> None:
-        """Fill a preallocated column vector with stats from a simpoint directory.
-
-        Performance-oriented variant used by `write_experiment_csv_numpy()`.
-        It fills `out_col` in-place (preinitialized to NaN) using `stat_to_row` mapping.
-
-        Semantics match `load_simpoint(..., order=known_stats)`:
-          - out_col is set to NaN for missing stats.
-          - Cross-file duplicates honor `ignore_duplicates` (earlier component wins).
-          - Unknown stats (not present in stat_to_row) are ignored (same as ordering would drop them).
-
-        When `schema_cache` is provided (built from simpoint0), component CSVs can be parsed
-        without per-line stat-name parsing, with correctness preserved via cheap validation
-        and robust fallback.
-        """
-
-        # We fill one output column vector representing *one simpoint*.
-        #
-        # The vector is preallocated by the caller (possibly in SharedMemory). Filling in-place:
-        #   - avoids per-simpoint allocations,
-        #   - enables multiprocessing where each worker writes a distinct column,
-        #   - preserves the older semantics (missing stats -> NaN).
-
-
-        nan = float("nan")
-        if clear_column:
-            out_col[:] = nan  # Ensure missing stats are NaN by default
-
-        import math as _math
-
-        # Mapping produced by write_experiment_csv_numpy() is dense: 0..N-1.
-        # Use a bytearray for fast duplicate tracking by row index.
-        n_rows = len(stat_to_row)
-        seen = bytearray(n_rows)
-
-        # Used only to distinguish within-file duplicates from cross-file duplicates in schema-fast mode.
-        file_seen_tag = [0] * n_rows
-
-        s2r_get = stat_to_row.get
-        out = out_col
-        ign = ignore_duplicates
-        isnan = _math.isnan
-
-        # Parse group field only when needed (within-file duplicates).
-        def _parse_group(_s: str) -> int:
-            _s = _s.strip()
-            if _s == "":
-                return 0
-            try:
-                return int(float(_s))
-            except Exception:
-                return 0
-
-        parse_group = _parse_group
-
-        def _assign_row(row_idx: int, val: float) -> None:
-            # Cross-file duplicates (earlier file wins)
-            if seen[row_idx]:
-                if ign:
-                    return
-                print("ERR: Duplication prevention logic failed")
-                exit(1)
-            out[row_idx] = val
-            seen[row_idx] = 1
-
-        def _parse_component_file_robust(filename: str) -> None:
-            # Track within-file duplicates so we can keep the same warnings/errors as the original.
-            per_file = {}  # row_idx -> (grp_s, val)
-            dup_stats = []
-
-            with open(filename, "r", buffering=1024 * 1024, newline="") as f:
-                _ = f.readline()  # Skip pseudo-header line (e.g., 'Core, 0, 0')
-
-                for line in f:
-                    if not line:
-                        continue
-                    line = line.strip()
-                    if not line:
-                        continue
-
-                    parts = line.split(",", 2)
-                    if len(parts) < 3:
-                        continue
-
-                    stat = parts[0].strip()
-                    if not stat:
-                        continue
-
-                    row_idx = s2r_get(stat)
-                    if row_idx is None:
-                        continue
-
-                    grp_s = parts[1]
-                    try:
-                        val = float(parts[2])
-                    except Exception:
-                        val = nan
-
-                    if row_idx in per_file:
-                        dup_stats.append(stat)
-                        prev_grp_s, prev_val = per_file[row_idx]
-
-                        # Compare values (NaN-safe)
-                        if prev_val != val and not (isnan(prev_val) and isnan(val)):
-                            print(f"ERR: Unable to resolve duplicates. Duplicate columns have unique values. File:{filename}")
-                            exit(1)
-
-                        # Compare groups (deferred parse)
-                        if parse_group(prev_grp_s) != parse_group(grp_s):
-                            print(f"ERR: Unable to resolve duplicates. Duplicate columns have unique values. File:{filename}")
-                            exit(1)
-                        continue
-
-                    per_file[row_idx] = (grp_s, val)
-                    _assign_row(row_idx, val)
-
-            if dup_stats:
-                print("WARN: CSV file contains duplicates")
-                print("Duplicates are:", dup_stats)
-                print("Checking if issue is resolvable...")
-                print("Duplicates equivalent! Resolved")
-
-        def _parse_component_file_schema_fast(filename: str, schema: dict, tag: int) -> None:
-            row_indices = schema["row_indices"]
-            check_stats = schema.get("check_stats", [])
-            schema_len = len(row_indices)
-
-            # Avoid per-line Python list appends; on mismatch we roll back by scanning row_indices.
-            line_i = 0
-            mismatch = False
-
-            with open(filename, "r", buffering=1024 * 1024, newline="") as f:
-                _ = f.readline()  # skip pseudo-header
-
-                for raw in f:
-                    if not raw:
-                        continue
-                    line = raw.strip()
-                    if not line:
-                        continue
-
-                    if line_i >= schema_len:
-                        mismatch = True
-                        break
-
-                    # Cheap order validation using the first few stat names
-                    if line_i < len(check_stats):
-                        parts = line.split(",", 2)
-                        if len(parts) < 3:
-                            mismatch = True
-                            break
-                        stat = parts[0].strip()
-                        if stat != check_stats[line_i]:
-                            mismatch = True
-                            break
-
-                    row_idx = row_indices[line_i]
-                    line_i += 1
-
-                    if row_idx < 0:
-                        continue
-
-                    if seen[row_idx]:
-                        # Distinguish within-file duplicates (must be validated) from cross-file duplicates.
-                        if file_seen_tag[row_idx] == tag:
-                            mismatch = True
-                            break
-                        if ign:
-                            continue
-                        print("ERR: Duplication prevention logic failed")
-                        exit(1)
-
-                    # Parse value from the last comma onward (faster than split)
-                    last = line.rfind(",")
-                    if last == -1:
-                        val = nan
-                    else:
-                        try:
-                            val = float(line[last + 1 :].strip())
-                        except Exception:
-                            val = nan
-
-                    out[row_idx] = val
-                    seen[row_idx] = 1
-                    file_seen_tag[row_idx] = tag
-
-
-            # Detect shorter file (fewer data lines than schema)
-            if not mismatch and line_i != schema_len:
-                mismatch = True
-
-            if mismatch:
-                # Roll back and fall back to robust parsing for this file.
-                for ridx in row_indices:
-                    if ridx >= 0 and file_seen_tag[ridx] == tag:
-                        out[ridx] = nan
-                        seen[ridx] = 0
-                        file_seen_tag[ridx] = 0
-                _parse_component_file_robust(filename)
-
-        # Parse component CSVs
-        tag = 1
-        for file in stat_files:
-            filename = f"{path}{file}"
-            try:
-                if schema_cache is not None:
-                    schema = schema_cache.get(file)
-                else:
-                    schema = None
-
-                if schema is not None and not schema.get("has_dups", False):
-                    _parse_component_file_schema_fast(filename, schema, tag)
-                else:
-                    _parse_component_file_robust(filename)
-                tag += 1
-
-            except FileNotFoundError:
-                # Some components may be absent; match old behavior by skipping missing files.
-                tag += 1
-                continue
-
-        # Parse alt DFE stat files (bp_id > 0), prefixing stat names with ALT{bp_id}_
-        for alt_file, bp_id in _discover_alt_stat_files(path):
-            alt_prefix = f"ALT{bp_id}_"
-            filename = f"{path}{alt_file}"
-            try:
-                if schema_cache is not None:
-                    schema = schema_cache.get(alt_file)
-                else:
-                    schema = None
-
-                if schema is not None and not schema.get("has_dups", False):
-                    _parse_component_file_schema_fast(filename, schema, tag)
-                else:
-                    # Robust fallback with ALT prefix
-                    per_file = {}
-                    dup_stats = []
-
-                    with open(filename, "r", buffering=1024 * 1024, newline="") as f:
-                        _ = f.readline()  # skip pseudo-header
-                        for line in f:
-                            if not line:
-                                continue
-                            line = line.strip()
-                            if not line:
-                                continue
-                            parts = line.split(",", 2)
-                            if len(parts) < 3:
-                                continue
-                            stat = alt_prefix + parts[0].strip()
-                            if not stat:
-                                continue
-                            row_idx = s2r_get(stat)
-                            if row_idx is None:
-                                continue
-                            grp_s = parts[1]
-                            try:
-                                val = float(parts[2])
-                            except Exception:
-                                val = nan
-                            if row_idx in per_file:
-                                dup_stats.append(stat)
-                                prev_grp_s, prev_val = per_file[row_idx]
-                                if prev_val != val and not (isnan(prev_val) and isnan(val)):
-                                    print(f"ERR: Unable to resolve duplicates in alt stat file: {filename}")
-                                    exit(1)
-                                if parse_group(prev_grp_s) != parse_group(grp_s):
-                                    print(f"ERR: Unable to resolve duplicates in alt stat file: {filename}")
-                                    exit(1)
-                                continue
-                            per_file[row_idx] = (grp_s, val)
-                            _assign_row(row_idx, val)
-
-                tag += 1
-            except FileNotFoundError:
-                tag += 1
-                continue
-
-        for host_stat, event in ((HOST_INSTRUCTIONS, "instructions"), (HOST_CYCLES, "cycles")):
-            row_idx = s2r_get(host_stat)
-            if row_idx is not None:
-                host_count = read_perf_stat_instructions(path, event)
-                if host_count is not None:
-                    out[row_idx] = host_count
-
-        tma = read_perf_stat_topdown(path)
-        for host_stat, value in tma.items():
-            row_idx = s2r_get(host_stat)
-            if row_idx is not None:
-                out[row_idx] = value
-
-        # Ramulator stats are plain text; group is always 0
-        # A failed run has no ramulator.stat.out; its stats stay NaN.
-        if load_ramulator and os.path.exists(f"{path}ramulator.stat.out"):
-            with open(f"{path}ramulator.stat.out", "r", buffering=1024 * 1024) as f:
-                for line in f:
-                    if "ramulator." not in line:
-                        continue
-                    parts = line.split()
-                    if len(parts) < 2:
-                        continue
-                    stat = parts[0]
-                    row_idx = s2r_get(stat)
-                    if row_idx is None:
-                        continue
-                    if seen[row_idx]:
-                        if ign:
-                            continue
-                        print("ERR: Duplication prevention logic failed")
-                        exit(1)
-                    try:
-                        out[row_idx] = float(parts[1])
-                    except Exception:
-                        out[row_idx] = nan
-                    seen[row_idx] = 1
     def sp_is_complete(self, suite, subsuite, workload, config, cluster_id, experiment_name, simulations_path):
         directory = f"{simulations_path}{experiment_name}/{config}/{suite}/{subsuite}/{workload}/{str(cluster_id)}/"
 
@@ -1134,7 +704,11 @@ class stat_aggregator:
         if not tasks:
             raise RuntimeError("Descriptor expands to zero simulation runs; nothing to collect.")
         # ---------------------------------------------------------------------
-        # Step 4: Build a canonical stat schema for the entire CSV.
+        # Step 4: Read every simpoint once and build a canonical stat schema for the entire CSV.
+        #
+        # Workers parse the simpoints in parallel and keep each one's stat names, groups and values.
+        # The union of names is built afterwards in task order (not completion order), so the rows
+        # keep the first-seen order of a serial read.
         #
         # We must union stats across all tasks (not just the first one), otherwise
         # stats present only in later configs/simpoints are dropped from the output CSV.
@@ -1146,17 +720,63 @@ class stat_aggregator:
 
 
         config0, suite0, subsuite0, workload0, cid0 = tasks[0]
-        sim_dir0 = f"{simulations_path}{experiment_name}/{config0}/{suite0}/{subsuite0}/{workload0}/{cid0}/"
-        task_sim_dirs = [
-            (f"{simulations_path}{experiment_name}/{conf}/{suite}/{subsuite}/{workload}/{cid}/", (conf, suite, subsuite, workload, cid))
-            for (conf, suite, subsuite, workload, cid) in tasks
+        n_cols = len(tasks)
+
+        jobs_int = 1
+        try:
+            jobs_int = int(jobs) if jobs is not None else 1
+        except Exception:
+            jobs_int = 1
+
+        read_items = [
+            (col_idx, f"{simulations_path}{experiment_name}/{conf}/{suite}/{subsuite}/{workload}/{cid}/", (conf, suite, subsuite, workload, cid))
+            for col_idx, (conf, suite, subsuite, workload, cid) in enumerate(tasks)
         ]
 
+        # Start the pool
+        if jobs_int > 1 and n_cols > 1:
+            n_workers = min(jobs_int, n_cols)
+            if n_workers < 1:
+                n_workers = 1
+
+            # Prefer fork on Linux for lower overhead; fall back otherwise.
+            try:
+                ctx = multiprocessing.get_context("fork")
+            except Exception:
+                ctx = multiprocessing.get_context()
+
+            chunksize = max(1, n_cols // (n_workers * 4))
+            with ctx.Pool(processes=n_workers, initializer=_mp_init_simpoint_reader) as pool:
+                read_results = list(pool.imap_unordered(_mp_read_simpoint, read_items, chunksize=chunksize))
+        else:
+            _mp_init_simpoint_reader()
+            read_results = [_mp_read_simpoint(item) for item in read_items]
+
+        # Put the results back in column order
+        reads = [None] * n_cols
+        stat_lists_by_id = {}  # stat_list_id -> (stat names, groups)
+        for read in read_results:
+            if read.error is not None:
+                raise RuntimeError(
+                    f"Failed to collect simpoint column {read.col_idx} from {read_items[read.col_idx][1]}: {read.error}"
+                )
+            if read.stat_list is not None:
+                stat_lists_by_id[read.stat_list_id] = read.stat_list
+            reads[read.col_idx] = read
+        read_results = None
+
+        # Merge the stat names in task order
         known_stats = []
         known_stats_set = set()
         groups_by_stat = {}
-        for sim_dir, identifier in task_sim_dirs:
-            stats_i, _, groups_i = self.load_simpoint(sim_dir, identifier, return_stats_and_data=True)
+        merged_stat_list_ids = set()
+        for read, identifier in zip(reads, tasks):
+            self.files_not_found.extend([identifier] * read.missing_files)
+            # A stat list already merged adds no new stats.
+            if read.stat_list_id in merged_stat_list_ids:
+                continue
+            merged_stat_list_ids.add(read.stat_list_id)
+            stats_i, groups_i = stat_lists_by_id[read.stat_list_id]
             for stat_name, group_id in zip(stats_i, groups_i):
                 if stat_name in known_stats_set:
                     continue
@@ -1183,26 +803,20 @@ class stat_aggregator:
         groups0 = [groups_by_stat[stat_name] for stat_name in known_stats]
 
         n_stats = len(known_stats)
-        n_cols = len(tasks)
         # ---------------------------------------------------------------------
         # Step 5: Allocate the main (n_stats x n_tasks) numeric matrix.
         #
         # - rows: stat index in `known_stats`
         # - cols: task index in `tasks`
         #
-        # When jobs>1 we allocate this in SharedMemory so workers can fill columns in-place.
+        # When jobs>1 we allocate this in SharedMemory so the CSV writer workers can read it.
         # ---------------------------------------------------------------------
 
 
         # Allocate the main stats matrix.
-        # If collecting in parallel, back it with shared memory so worker processes can fill columns in-place.
+        # If writing in parallel, back it with shared memory so worker processes can read rows in-place.
         shm = None
         nan = float("nan")
-        jobs_int = 1
-        try:
-            jobs_int = int(jobs) if jobs is not None else 1
-        except Exception:
-            jobs_int = 1
 
         if jobs_int > 1 and n_cols > 1:
             try:
@@ -1226,15 +840,6 @@ class stat_aggregator:
             values = np.full((n_stats, n_cols), nan, dtype=np.float64)
 
         stat_to_row = {s: i for i, s in enumerate(known_stats)}
-        # Build per-component schemas from simpoint0 to accelerate subsequent simpoint parsing.
-        component_schemas = self._build_component_csv_schemas(sim_dir0, stat_to_row)
-        self.load_simpoint_into(
-            sim_dir0,
-            stat_to_row,
-            values[:, 0],
-            schema_cache=component_schemas,
-            clear_column=False,
-        )
         # ---------------------------------------------------------------------
         # Step 6: Prepare metadata rows (written after the stat rows).
         #
@@ -1261,13 +866,8 @@ class stat_aggregator:
         meta["Collect Failed"][0] = (config0, suite0, subsuite0, workload0, cid0) in self.files_not_found
 
 
-        # Precompute simpoint directory paths for all columns and fill metadata (cheap, keep in main process).
-        sim_dirs = [None] * n_cols
-        sim_dirs[0] = sim_dir0
-
+        # Fill metadata for the remaining columns (cheap, keep in main process).
         for j, (conf, suite, subsuite, workload, cid) in enumerate(tasks[1:], start=1):
-            sim_dirs[j] = task_sim_dirs[j][0]
-
             w, s = self.get_simpoint_info(
                 cid,
                 workload,
@@ -1286,65 +886,22 @@ class stat_aggregator:
             meta["Weight"][j] = w
             meta["Collect Failed"][j] = (conf, suite, subsuite, workload, cid) in self.files_not_found
         # ---------------------------------------------------------------------
-        # Step 7: Fill the matrix with all remaining simpoint columns.
+        # Step 7: Fill the matrix with the values kept from Step 4.
         #
-        # Serial mode: parse each simpoint in the main process.
-        # Parallel mode: worker processes attach to SharedMemory and fill columns concurrently.
+        # Rows are looked up once per stat list; host (perf_stat) values are written last.
         # ---------------------------------------------------------------------
 
-        # Fill values matrix: serial or parallel
-        if jobs_int > 1 and n_cols > 1:
-            work_items = [(j, sim_dirs[j]) for j in range(1, n_cols)]
-            n_workers = min(jobs_int, len(work_items))
-            if n_workers < 1:
-                n_workers = 1
-
-            # Prefer fork on Linux for lower overhead; fall back otherwise.
-            try:
-                ctx = multiprocessing.get_context("fork")
-            except Exception:
-                ctx = multiprocessing.get_context()
-
-            chunksize = max(1, len(work_items) // (n_workers * 4))
-
-            with ctx.Pool(
-                processes=n_workers,
-                initializer=_mp_init_shared_collector,
-                initargs=(
-                    shm.name,
-                    values.shape,
-                    values.dtype.str,
-                    stat_to_row,
-                    component_schemas,
-                    True,   # load_ramulator
-                    True,   # ignore_duplicates
-                ),
-            ) as pool:
-                errors = []
-                for res in pool.imap_unordered(_mp_fill_simpoint_column, work_items, chunksize=chunksize):
-                    if res is not None:
-                        errors.append(res)
-
-            if errors:
-                # Avoid leaking shared memory if we error out before writing the CSV.
-                if shm is not None:
-                    try:
-                        shm.close()
-                        shm.unlink()
-                    except Exception:
-                        pass
-
-                col_idx, sim_dir, err = errors[0]
-                raise RuntimeError(f"Failed to collect simpoint column {col_idx} from {sim_dir}: {err}")
-        else:
-            for j in range(1, n_cols):
-                self.load_simpoint_into(
-                    sim_dirs[j],
-                    stat_to_row,
-                    values[:, j],
-                    schema_cache=component_schemas,
-                    clear_column=False,
-                )
+        rows_by_stat_list_id = {}
+        for col_idx, read in enumerate(reads):
+            rows = rows_by_stat_list_id.get(read.stat_list_id)
+            if rows is None:
+                stats_i, _ = stat_lists_by_id[read.stat_list_id]
+                rows = np.array([stat_to_row[stat_name] for stat_name in stats_i], dtype=np.intp)
+                rows_by_stat_list_id[read.stat_list_id] = rows
+            values[rows, col_idx] = read.values
+            for host_stat, host_value in read.host_values:
+                values[stat_to_row[host_stat], col_idx] = host_value
+        reads = None
 
         colnames = [f"{conf} {suite}/{subsuite}/{workload} {cid}" for (conf, suite, subsuite, workload, cid) in tasks]
 
@@ -2716,18 +2273,61 @@ class stat_aggregator:
 #
 # `multiprocessing.Pool` can only execute *module-level* callables (they must be picklable).
 # These helpers coordinate two parallel phases:
-#   1) collecting simpoint columns into SharedMemory,
+#   1) reading each simpoint once (stat names, groups and values),
 #   2) (optionally) writing the base CSV stat rows in parallel as ordered part files.
 
 # These must be module-level functions so `multiprocessing.Pool` can pickle them.
 
-_MP_SHM = None
-_MP_VALUES = None
-_MP_AGG = None
-_MP_STAT_TO_ROW = None
-_MP_SCHEMAS = None
-_MP_LOAD_RAMULATOR = True
-_MP_IGNORE_DUPS = True
+
+class _SimpointRead(NamedTuple):
+    """One simpoint parsed by `_mp_read_simpoint`."""
+    col_idx: int
+    stat_list_id: Optional[Tuple[int, int]]  # which stat list (names and groups, in file order) values follows; (worker pid, the worker's index for that list)
+    stat_list: Optional[Tuple[list, list]]  # (names, groups), sent only the first time a reader sees the list
+    values: Optional[np.ndarray]  # in stat list order
+    host_values: list  # (HOST_* stat, value) pairs from perf_stat.txt
+    missing_files: int  # stat CSVs not found, one files_not_found entry each
+    error: Optional[str]
+
+
+_READ_STAT_LIST_IDS = None  # (names, groups) -> reader-local index
+
+
+def _mp_init_simpoint_reader() -> None:
+    """Pool initializer: an empty stat-list registry per reader."""
+    global _READ_STAT_LIST_IDS
+    _READ_STAT_LIST_IDS = {}
+
+
+def _mp_read_simpoint(arg) -> _SimpointRead:
+    """Worker: parse one simpoint once, keeping its stat names, groups and values.
+
+    Most simpoints share a stat list, so each reader sends a list only the first time and its ID afterwards.
+    """
+    col_idx, sim_dir, identifier = arg
+    try:
+        aggregator = stat_aggregator()  # load_simpoint records each missing stat file in its files_not_found
+        names, data, groups = aggregator.load_simpoint(sim_dir, identifier, return_stats_and_data=True)
+        missing_files = len(aggregator.files_not_found)
+
+        host_values = []
+        for host_stat, event in ((HOST_INSTRUCTIONS, "instructions"), (HOST_CYCLES, "cycles")):
+            host_count = read_perf_stat_instructions(sim_dir, event)
+            if host_count is not None:
+                host_values.append((host_stat, host_count))
+        host_values.extend(read_perf_stat_topdown(sim_dir).items())
+
+        stat_list_tuple = (tuple(names), tuple(groups))
+        local_id = _READ_STAT_LIST_IDS.get(stat_list_tuple)
+        stat_list = None
+        if local_id is None:
+            local_id = len(_READ_STAT_LIST_IDS)
+            _READ_STAT_LIST_IDS[stat_list_tuple] = local_id
+            stat_list = (names, groups)
+        return _SimpointRead(col_idx, (os.getpid(), local_id), stat_list,
+                             np.asarray(data, dtype=np.float64), host_values, missing_files, None)
+    except (Exception, SystemExit) as exc:  # load_simpoint calls exit(1) on unresolvable duplicates
+        return _SimpointRead(col_idx, None, None, None, [], 0, repr(exc))
 
 
 
@@ -2780,56 +2380,6 @@ def _mp_write_csv_part(arg):
         return (part_path, start_idx, end_idx, repr(exc))
 
 
-def _mp_init_shared_collector(
-    shm_name: str,
-    shape,
-    dtype_str: str,
-    stat_to_row: dict,
-    component_schemas: dict,
-    load_ramulator: bool,
-    ignore_duplicates: bool,
-) -> None:
-    """Pool initializer: attach to shared memory and stash read-only metadata in globals."""
-    global _MP_SHM, _MP_VALUES, _MP_AGG, _MP_STAT_TO_ROW, _MP_SCHEMAS, _MP_LOAD_RAMULATOR, _MP_IGNORE_DUPS
-    try:
-        # Python 3.13+: opt out of resource_tracker bookkeeping.
-        _MP_SHM = shared_memory.SharedMemory(name=shm_name, track=False)
-    except TypeError:
-        # Python < 3.13: attach normally, then unregister (commented for now) so the worker won't try to unlink at shutdown.
-        _MP_SHM = shared_memory.SharedMemory(name=shm_name)
-        try:
-            from multiprocessing import resource_tracker
-            # resource_tracker.unregister(_MP_SHM._name, "shared_memory")
-        except Exception:
-            pass
-
-    _MP_VALUES = np.ndarray(shape, dtype=np.dtype(dtype_str), buffer=_MP_SHM.buf)
-
-    # Create a local aggregator instance per worker.
-    _MP_AGG = stat_aggregator()
-
-    _MP_STAT_TO_ROW = stat_to_row
-    _MP_SCHEMAS = component_schemas
-    _MP_LOAD_RAMULATOR = bool(load_ramulator)
-    _MP_IGNORE_DUPS = bool(ignore_duplicates)
-
-
-def _mp_fill_simpoint_column(arg):
-    """Worker: fill one column in the shared `values` matrix."""
-    col_idx, sim_dir = arg
-    try:
-        _MP_AGG.load_simpoint_into(
-            sim_dir,
-            _MP_STAT_TO_ROW,
-            _MP_VALUES[:, col_idx],
-            schema_cache=_MP_SCHEMAS,
-            clear_column=False,
-            load_ramulator=_MP_LOAD_RAMULATOR,
-            ignore_duplicates=_MP_IGNORE_DUPS,
-        )
-        return None
-    except Exception as exc:
-        return (col_idx, sim_dir, repr(exc))
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Generate a Scarab experiment CSV (fast path only).")
     parser.add_argument("-d", "--descriptor_name", required=True, help="Path to the experiment descriptor JSON.")
