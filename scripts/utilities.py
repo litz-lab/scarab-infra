@@ -1887,6 +1887,7 @@ def write_docker_command_to_file(user, local_uid, local_gid, workload, workload_
             f.write("    exit 1\n")
             f.write("fi\n")
             f.write(f"cd -\n")
+            # -e ASAN_OPTIONS passes the job's value through (unset stays unset), e.g. for dbg runs in CI.
             if slurm:
                 f.write("SLURM_CGROUP=$(cat /proc/self/cgroup | cut -d: -f3 | head -n 1)\n")
                 f.write("echo $SLURM_CGROUP\n")
@@ -1899,6 +1900,7 @@ def write_docker_command_to_file(user, local_uid, local_gid, workload, workload_
                 -e HOME=/home/{user} \
                 -e APP_GROUPNAME={docker_prefix} \
                 -e APPNAME={workload} \
+                -e ASAN_OPTIONS \
                 -dit \
                 --rm \
                 --name $CONTAINER_NAME \
@@ -1916,6 +1918,7 @@ def write_docker_command_to_file(user, local_uid, local_gid, workload, workload_
                 -e HOME=/home/{user} \
                 -e APP_GROUPNAME={docker_prefix} \
                 -e APPNAME={workload} \
+                -e ASAN_OPTIONS \
                 -dit \
                 --rm \
                 --name $CONTAINER_NAME \
