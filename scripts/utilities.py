@@ -811,7 +811,9 @@ def _scarab_repo_clean(scarab_path: str) -> bool:
     return len(dirty) == 0
 
 
-SCARAB_BUILD_SLOTS = Path(os.environ.get("SCI_SCARAB_BUILD_SLOTS", "~/.cache/sci/scarab_build_slots")).expanduser()
+# Inside the infra checkout, which docker already mounts: the root docker daemon cannot stat a path under
+# a 0700 ~/.cache on NFS (root squash), so build slots there fail with "permission denied".
+SCARAB_BUILD_SLOTS = Path(os.environ.get("SCI_SCARAB_BUILD_SLOTS", os.path.join(project_root, "scarab_build_slots"))).expanduser()
 SCARAB_BUILD_SLOTS_MAX = int(os.environ.get("SCI_SCARAB_BUILD_SLOTS_MAX", "4"))
 
 
