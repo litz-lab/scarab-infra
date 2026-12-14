@@ -11,6 +11,7 @@ __pycache__/
 **/__pycache__/
 *.pyc
 scarab_builds/
+scarab_build_slots/
 scarab_stats/
 simulations/
 .vscode/

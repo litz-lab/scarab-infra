@@ -1,5 +1,6 @@
 workloads/spec2017/cpu2017-1_0_5.iso
 scarab_builds/*
+scarab_build_slots/*
 
 # These are also listed in .dockerignore, and the two must stay in agreement:
 # scripts/image_identity.py hashes untracked-but-not-git-ignored files in the
