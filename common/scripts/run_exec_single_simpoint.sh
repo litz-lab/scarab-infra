@@ -44,9 +44,13 @@ LAUNCHER_DIR="$SCARABHOME/bin"
 
 PIN_EXEC="$SCARABHOME/src/pin/pin_exec/obj-intel64/pin_exec_${SCARAB_BIN}.so"
 IN_PIN_ARG=""
-if [ "${SCARAB_IN_PIN:-0}" = "1" ]; then  # config "scarab_in_pin": scarab runs inside the PIN tool
+if [ "${SCARAB_IN_PIN:-0}" = "1" ]; then  # the default (config "scarab_in_pin"): scarab runs inside the PIN tool
   PIN_EXEC="$SCARABHOME/src/pin/pin_exec/obj-intel64/pin_exec_in_pin_${SCARAB_BIN}.so"
   IN_PIN_ARG="--scarab_in_pin"
+  if [ ! -f "$PIN_EXEC" ]; then
+    echo "ERROR: $PIN_EXEC not found. A scarab without the in_pin target needs \"scarab_in_pin\": false."
+    exit 1
+  fi
 fi
 ln -sfn "$PIN_EXEC" "$OUTDIR/$segID/pin_exec.so"
 

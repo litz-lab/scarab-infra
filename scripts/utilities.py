@@ -489,13 +489,35 @@ def remove_stale_containers(base: str, dbg_lvl: int = 1) -> None:
 
 
 # Scarab trees with an in_pin target also build the PIN tool with scarab inside it (obj-in-pin/pin_exec.so),
-# when a configuration has "scarab_in_pin": true.
+# for exec simulations (see scarab_in_pin).
 IN_PIN_BUILD = "if grep -q '^in_pin:' Makefile; then make in_pin -j{jobs}; fi"
 # Trees whose pin tool records the Pin kit it was built with (PIN_KIT_ID) rebuild only what changed; older
 # trees' dependency files name the previous kit's headers, so they still start clean.
 PIN_CLEAN = "{ grep -q PIN_KIT_ID pin/pin_exec/makefile.rules || make clean_pin_exec; }"
 # Compiler cache on the mounted home, shared by every build container (scarab uses it where installed).
 CCACHE_ENV = "export CCACHE_DIR=$HOME/.cache/ccache CCACHE_MAXSIZE=30G"
+
+
+def scarab_in_pin(config, scarab_build):
+    """Whether a configuration's exec runs have scarab inside the PIN tool: the default, except for dbg, as
+    the in_pin target always builds opt."""
+    return bool(config.get("scarab_in_pin", scarab_build != "dbg"))
+
+
+def needs_in_pin(descriptor, workloads_data):
+    """Whether a descriptor has exec simulations that run scarab inside the PIN tool."""
+    configs = (descriptor.get("configurations") or {}).values()
+    if not any(scarab_in_pin(c, descriptor.get("scarab_build")) for c in configs if isinstance(c, dict)):
+        return False
+    for sim in normalize_simulations(descriptor["simulations"]):
+        modes = {sim["simulation_type"]}
+        if modes == {None}:
+            modes = {workload["simulation"]["prioritized_mode"]
+                     for subsuite, workloads in workloads_data[sim["suite"]].items() if sim["subsuite"] in (None, subsuite)
+                     for name, workload in workloads.items() if sim["workload"] in (None, name) and isinstance(workload, dict)}
+        if "exec" in modes:
+            return True
+    return False
 
 
 def _build_cmd(scarab_build, jobs, src_root, in_pin):
@@ -1420,6 +1442,9 @@ def rebuild_scarab(infra_dir, scarab_path, user, docker_home, docker_prefix, sca
                 if pin_current_path.exists() or pin_current_path.is_symlink():
                     pin_current_path.unlink()
                 pin_current_path.symlink_to(pin_githash_name)
+
+        if in_pin:
+            _cache_in_pin_tool(scarab_path, infra_dir, "pin_exec_in_pin_scarab_current", None, dbg_lvl)
 
     except Exception as e:
         err(f"Scarab build failed! {str(e)}", dbg_lvl)
