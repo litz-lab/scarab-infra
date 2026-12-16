@@ -3,7 +3,11 @@ source utilities.sh
 
 #set -x #echo on
 
-#echo "Running on $(hostname)"
+# exec-driven simulation of one simpoint by replaying its SDE pinball (recorded
+# by the pinball_extraction trace flow) through pin_exec. The workload binary
+# itself never runs: the pinball is the program, which makes the run identical
+# on every host. The argument list is unchanged so the runners need no change;
+# BINCMD and CLIENT_BINCMD are simply unused.
 
 WORKLOAD_HOME="$1"
 SCENARIO="$2"
@@ -18,6 +22,10 @@ BINCMD="${10}"
 CLIENT_BINCMD="${11}"
 SCARAB_BIN="${12}"
 
+# Segments the recording holds ahead of the target one: warmup_segs in
+# pinball_extraction(), the same 5 as warmup_chunks in the DynamoRIO flow.
+warmup_chunks=5
+
 for token in $ENVVAR;
 do
   export $token
@@ -28,7 +36,6 @@ mkdir -p $SIMHOME
 OUTDIR=$SIMHOME
 
 segID=$SEGMENT_ID
-#echo "SEGMENT ID: $segID"
 mkdir -p $OUTDIR/$segID
 PARAMS_FILE="$SCARABHOME/src/PARAMS.$SCARABARCH"
 if [[ "$SCARAB_BIN" =~ ^scarab_([0-9a-fA-F]+) ]]; then
@@ -48,83 +55,78 @@ if [ "${SCARAB_IN_PIN:-0}" = "1" ]; then  # config "scarab_in_pin": scarab runs 
   PIN_EXEC="$SCARABHOME/src/pin/pin_exec/obj-intel64/pin_exec_in_pin_${SCARAB_BIN}.so"
   IN_PIN_ARG="--scarab_in_pin"
 fi
-cp "$PIN_EXEC" "$OUTDIR/$segID/pin_exec.so"
+if [ ! -f "$PIN_EXEC" ]; then
+  echo "ERROR: $PIN_EXEC not found (scarab_in_pin needs scarab's 'make in_pin', cached as pin_exec_in_pin_*)."
+  exit 1
+fi
+# A tool built without SCARAB_ENABLE_PINPLAY=1 has no sde_init and rejects the
+# replay knobs; catch a stale cached one here rather than deep in pin.err.
+if ! grep -q sde_init "$PIN_EXEC"; then
+  echo "ERROR: $PIN_EXEC was built without SCARAB_ENABLE_PINPLAY=1 and cannot replay a pinball."
+  echo "Remove the cached pin_exec_* and scarab_* for this binary under scarab_builds/ and rebuild."
+  exit 1
+fi
+ln -sfn "$PIN_EXEC" "$OUTDIR/$segID/pin_exec.so"
+
+PINBALL="$trace_home/$WORKLOAD_HOME/traces/pinballs/$segID/test"
+if [ ! -f "$PINBALL.address" ]; then
+  echo "ERROR: no pinball for segment $segID at $PINBALL.*"
+  echo "Record it with a trace descriptor of trace_type=pinball_extraction."
+  exit 1
+fi
 
 cd $OUTDIR/$segID
-
-# Run each simpoint in a PRIVATE, node-local run dir so the benchmark never
-# writes into the shared app tree, which is bind-mounted read-only from NFS
-# (writes there fail, and concurrent simpoints/users would otherwise clobber
-# each other's output files). SPEC binary_cmd embeds ABSOLUTE paths for the
-# binary, its inputs AND its outputs (e.g. gcc_r's `-o .../foo.s`), so
-# redirecting cwd alone is not enough: we make a private copy of the reference
-# run dir and rewrite the command's reference-dir prefix to it, so every output
-# lands locally. A real copy (not symlinks) is required because the shared tree
-# is often polluted with prior-run output files: a symlink to such a file is a
-# link to a read-only NFS target, and overwriting it fails. Run dirs are small
-# (tens to ~200 MB) and the copy is removed on exit. Overlayfs/bind copy-on-
-# write would avoid the copy but needs root; the benchmark runs unprivileged.
-
-# workloads_db stores paths with a literal $tmpdir; expand it (as the eval
-# below and the container env would) before we can match/rewrite the prefix.
-[ -n "$tmpdir" ] && BINCMD="${BINCMD//\$tmpdir/$tmpdir}"
-REFDIR=$(dirname ${BINCMD%% *})
-# fixed-length PID: this path's length shifts the app's initial stack
-RUNDIR="${SCARAB_RUN_LOCAL_TMP:-/tmp}/scarab_run_${SCARAB_BIN}_$(printf %08d $$)_${segID}"
-rm -rf "$RUNDIR"
-mkdir -p "$RUNDIR"
-# Real local copy (dereferencing any source symlinks): every file becomes a
-# writable local file owned by us, so the benchmark can create/overwrite its
-# outputs. Preserve timestamps but not ownership (we may not be the owner).
-cp -rL --preserve=timestamps "$REFDIR"/. "$RUNDIR"/
-chmod -R u+rwX "$RUNDIR"
-# Point the command's binary/inputs/outputs at the private RUNDIR.
-BINCMD="${BINCMD//$REFDIR/$RUNDIR}"
-# Unlink the simdir below before dropping $RUNDIR.
-# `-type l` tests the link itself and `-lname` globs the link's stored target.
-# Matching by target keeps an unrelated symlink in the simdir safe.
-trap 'find "$OUTDIR/$segID" -maxdepth 1 -type l -lname "$RUNDIR/*" -delete; rm -rf "$RUNDIR"' EXIT
-
-# The program runs under Pin with CWD=simdir ($OUTDIR/$segID), NOT $RUNDIR, as scarab_launch.py
-# passes run_dir=--simdir. For workloads that open inputs by a hard-coded relative path, symlink
-# the private run dir's entries into the simdir so those reads resolve without a second copy of
-# the data. Gated by the workload's env variable, set via env_vars.
-if [ "${SCARAB_COPY_LOCAL_RUNDIR:-0}" = "1" ]; then
-  link_local_rundir "$RUNDIR" "$OUTDIR/$segID"
-fi
-
-cd "$RUNDIR"
-# the app inherits the environment; these vary by experiment name / in-PIN and shift its stack
 unset OLDPWD SCARAB_IN_PIN
 
-roiStart=$(( $segID * $SEGSIZE + 1 ))
-roiEnd=$(( $segID * $SEGSIZE + $SEGSIZE ))
+# The replay starts at segment (segID - warmup_chunks), so the recording -- not
+# the descriptor -- caps the warmup. Early segments hold less.
+availWarmup=$(( warmup_chunks * SEGSIZE ))
+[ "$segID" -lt "$warmup_chunks" ] && availWarmup=$(( segID * SEGSIZE ))
+if [ "$WARMUP" -gt "$availWarmup" ]; then
+  echo "WARN: warmup $WARMUP exceeds the $availWarmup recorded ahead of segment $segID; using $availWarmup"
+  WARMUP=$availWarmup
+fi
+instLimit=$(( WARMUP + SEGSIZE ))
 
-if [ "$roiStart" -gt "$WARMUP" ]; then
-  roiStart=$(( $roiStart - $WARMUP ))
-else
-  WARMUP=$(( $roiStart - 1 ))
-  roiStart=1
+# A region that holds the program's exit (last simpoint) ends before inst_limit.
+# Scarab counts a rep once, SDE every iteration, so subtract the rep iterations;
+# PinPlay cannot replay the final ~10K instructions before exit and Pin runs ahead
+# of Scarab's retire, so stop 1M short. memtrace ends at trace end the same way.
+inscount=$(awk '/^inscount:/ {print $2; exit}' "$PINBALL.0.result")
+repcount=$(awk '/^internal_repcount:/ {print $2; exit}' "$PINBALL.0.result")
+recorded=$(( inscount - ${repcount:-0} - 1000000 ))
+if [ "$recorded" -lt "$instLimit" ]; then
+  newWarmup=$(( recorded * WARMUP / instLimit ))
+  echo "WARN: pinball holds only $recorded Scarab instructions (inscount=$inscount repcount=${repcount:-0});"
+  echo "      capping inst_limit $instLimit -> $recorded, warmup $WARMUP -> $newWarmup"
+  instLimit=$recorded
+  WARMUP=$newWarmup
 fi
 
-instLimit=$(( $roiEnd - $roiStart + 1 ))
+# No -replay:addr_trans: pages are restored at their recorded addresses by
+# pin -reserve_memory <pinball>.address, which the fs:-operand rewrite in
+# pin_exec.cpp relies on (PinPlay restores the segment base into Pin's CONTEXT
+# only, not into the hardware). -xyzzy unlocks -reserve_memory.
+CPUID_ARG=""
+[ -f "$PINBALL.cpuid.def" ] && CPUID_ARG="-cpuid_in $PINBALL.cpuid.def"
 
-scarabCmd="python3 $LAUNCHER_DIR/scarab_launch.py --program=\"$BINCMD\" \
-  --scarab=\"$SCARABHOME/src/$SCARAB_BIN\" \
-  --frontend_pin_tool=\"$OUTDIR/$segID/pin_exec.so\" \
-  --simdir=\"$SIMHOME/$SCENARIONUM/$segID\" \
-  --pintool_args=\"-hyper_fast_forward_count $roiStart\" \
-  --scarab_args=\"--use_fetched_count 1 --uop_cache_insert_only_onpath 1 --inst_limit $instLimit --full_warmup $WARMUP $SCARABPARAMS\" \
-  --scarab_stdout=\"$SIMHOME/$SCENARIONUM/$segID/scarab.out\" \
-  --scarab_stderr=\"$SIMHOME/$SCENARIONUM/$segID/scarab.err\" \
-  --pin_stdout=\"$SIMHOME/$SCENARIONUM/$segID/pin.out\" \
-  --pin_stderr=\"$SIMHOME/$SCENARIONUM/$segID/pin.err\" \
+scarabCmd="python3 $LAUNCHER_DIR/scarab_launch.py \
+  --pin \"$PIN_ROOT/pin -xyzzy -reserve_memory $PINBALL.address\" \
+  --program \"$(dirname $PIN_ROOT)/intel64/nullapp\" \
+  --frontend_pin_tool \"$OUTDIR/$segID/pin_exec.so\" \
+  --pintool_args \"-replay -replay:basename $PINBALL $CPUID_ARG -pinplay:msgfile $OUTDIR/$segID/pinplay -xsave 0 -replay:forced_exit 0 -replay:injection 0 -emit-illegal-insts 0\" \
+  --scarab \"$SCARABHOME/src/$SCARAB_BIN\" \
+  --scarab_args \"--use_fetched_count 1 --uop_cache_insert_only_onpath 1 --inst_limit $instLimit --full_warmup $WARMUP $SCARABPARAMS\" \
+  --simdir \"$OUTDIR/$segID\" \
+  --scarab_stdout \"$OUTDIR/$segID/scarab.out\" \
+  --scarab_stderr \"$OUTDIR/$segID/scarab.err\" \
+  --pin_stdout \"$OUTDIR/$segID/pin.out\" \
+  --pin_stderr \"$OUTDIR/$segID/pin.err\" \
   $IN_PIN_ARG"
 
 printf '%q ' "${scarabCmd[@]}" > $SIMHOME/launch_cmd.txt
 
-# Counts the whole launcher subtree: python, PIN and the benchmark as well as
-# Scarab itself.
+# Counts the whole launcher subtree: python, PIN and Scarab itself.
 PERF_PREFIX=$(perf_stat_prefix "$OUTDIR/$segID/perf_stat.txt") || exit 1
 eval $PERF_PREFIX $scarabCmd &
 wait $!

@@ -498,6 +498,11 @@ def remove_stale_containers(base: str, dbg_lvl: int = 1) -> None:
 # for configurations with "scarab_in_pin": true.
 IN_PIN_BUILD = "if grep -q '^in_pin:' Makefile; then make in_pin -j{jobs}; fi"
 
+# exec simulations replay pinballs (run_exec_single_simpoint.sh), so both pin tools
+# (obj-intel64 and in_pin's obj-in-pin) must link PinPlay. Exported, not a `VAR=1 make`
+# prefix, so it also reaches the chained `make in_pin`.
+PINPLAY_EXPORT = "export SCARAB_ENABLE_PINPLAY=1"
+
 
 def _cache_in_pin_tool(scarab_path, infra_dir, cache_name, build_mode, dbg_lvl):
     """Caches the scarab-in-PIN tool (scarab's in_pin target) under cache_name, if it was built."""
@@ -522,7 +527,7 @@ def build_scarab_binary(user, scarab_path, scarab_build, docker_home, docker_pre
         result = subprocess.run(
             f"{exe} --home {docker_home}:/home/{user} --bind {scarab_path}:/scarab "
             f"--bind {infra_dir}:{INFRA_MOUNT_TARGET}:ro {sif} /bin/bash -c "
-            f"'{setup} && cd /scarab/src && make clean_pin_exec && make {scarab_build} -j{os.cpu_count()} && "
+            f"'{setup} && cd /scarab/src && {PINPLAY_EXPORT} && make clean_pin_exec && make {scarab_build} -j{os.cpu_count()} && "
             f"{IN_PIN_BUILD.format(jobs=os.cpu_count())}'", shell=True)
         if result.returncode != 0:
             raise RuntimeError("Scarab build returned with non-zero code")
@@ -558,7 +563,7 @@ def build_scarab_binary(user, scarab_path, scarab_build, docker_home, docker_pre
                     "/bin/bash",
                     "-c",
                     # the pin tool's dependency files name the Pin kit it was last built with
-                    f"cd /scarab/src && make clean_pin_exec && make {scarab_build} -j{os.cpu_count()} && "
+                    f"cd /scarab/src && {PINPLAY_EXPORT} && make clean_pin_exec && make {scarab_build} -j{os.cpu_count()} && "
                     f"{IN_PIN_BUILD.format(jobs=os.cpu_count())}"
             ]
 
