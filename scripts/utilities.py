@@ -491,6 +491,12 @@ def remove_stale_containers(base: str, dbg_lvl: int = 1) -> None:
 # Scarab trees with an in_pin target also build the PIN tool with scarab inside it (obj-in-pin/pin_exec.so),
 # for exec simulations (see scarab_in_pin).
 IN_PIN_BUILD = "if grep -q '^in_pin:' Makefile; then make in_pin -j{jobs}; fi"
+# The same tool linked with PinPlay, for configurations with "pinball": true. It has its own object directory and
+# cache name: a PinPlay tool cannot run a live program, so one experiment may need both.
+PINPLAY_BUILD = ("SCARAB_ENABLE_PINPLAY=1 make -C pin/pin_exec SCARAB_DIR=$PWD SCARAB_IN_PIN_LIB=$PWD/build/in_pin "
+                 "OBJDIR=obj-in-pin-pinplay/ pin_exec -j{jobs}")
+# Cache name prefix -> object directory in scarab's src/pin/pin_exec
+IN_PIN_TOOLS = {"pin_exec_in_pin": "obj-in-pin", "pin_exec_in_pin_pinplay": "obj-in-pin-pinplay"}
 # Trees whose pin tool records the Pin kit it was built with (PIN_KIT_ID) rebuild only what changed; older
 # trees' dependency files name the previous kit's headers, so they still start clean.
 PIN_CLEAN = "{ grep -q PIN_KIT_ID pin/pin_exec/makefile.rules || make clean_pin_exec; }"
@@ -504,11 +510,14 @@ def scarab_in_pin(config, scarab_build):
     return bool(config.get("scarab_in_pin", scarab_build != "dbg"))
 
 
-def needs_in_pin(descriptor, workloads_data):
-    """Whether a descriptor has exec simulations that run scarab inside the PIN tool."""
-    configs = (descriptor.get("configurations") or {}).values()
-    if not any(scarab_in_pin(c, descriptor.get("scarab_build")) for c in configs if isinstance(c, dict)):
-        return False
+def in_pin_tools(descriptor, workloads_data):
+    """The IN_PIN_TOOLS that a descriptor's exec simulations need."""
+    configs = {k: c for k, c in (descriptor.get("configurations") or {}).items() if isinstance(c, dict)}
+    in_pin = {k for k, c in configs.items() if scarab_in_pin(c, descriptor.get("scarab_build"))}
+    pinball = {k for k, c in configs.items() if c.get("pinball")}
+    if pinball - in_pin:
+        raise ValueError(f'"pinball" needs "scarab_in_pin": true (the default, except for dbg): {sorted(pinball - in_pin)}')
+    tools = list(IN_PIN_TOOLS) if pinball else ["pin_exec_in_pin"] if in_pin else []
     for sim in normalize_simulations(descriptor["simulations"]):
         modes = {sim["simulation_type"]}
         if modes == {None}:
@@ -516,15 +525,19 @@ def needs_in_pin(descriptor, workloads_data):
                      for subsuite, workloads in workloads_data[sim["suite"]].items() if sim["subsuite"] in (None, subsuite)
                      for name, workload in workloads.items() if sim["workload"] in (None, name) and isinstance(workload, dict)}
         if "exec" in modes:
-            return True
-    return False
+            return tools
+    return []
 
 
 def _build_cmd(scarab_build, jobs, src_root, in_pin):
     # Paths relative to the checkout, so a worktree (built at its host path) hits what /scarab builds cached
     cmd = (f"{CCACHE_ENV} CCACHE_BASEDIR={src_root} CCACHE_NOHASHDIR=1 && cd {src_root}/src && {PIN_CLEAN} && "
            f"make {scarab_build} -j{jobs}")
-    return f"{cmd} && {IN_PIN_BUILD.format(jobs=jobs)}" if in_pin else cmd
+    if in_pin:
+        cmd += f" && {IN_PIN_BUILD.format(jobs=jobs)}"
+    if "pin_exec_in_pin_pinplay" in in_pin:
+        cmd += f" && {PINPLAY_BUILD.format(jobs=jobs)}"
+    return cmd
 
 
 def _git_common_dir(scarab_path):
@@ -537,18 +550,18 @@ def _git_common_dir(scarab_path):
                                    cwd=scarab_path, text=True).strip()
 
 
-def _cache_in_pin_tool(scarab_path, infra_dir, cache_name, build_mode, dbg_lvl):
-    """Caches the scarab-in-PIN tool (scarab's in_pin target) under cache_name, if it was built."""
-    built = Path(scarab_path) / "src" / "pin" / "pin_exec" / "obj-in-pin" / "pin_exec.so"
-    if not built.is_file():
-        return
-    name = _cache_bin_name(cache_name, build_mode) if build_mode else cache_name
-    _copy_atomic(built, Path(infra_dir) / "scarab_builds" / name)
-    info(f"Cached scarab-in-PIN tool as {name}", dbg_lvl)
+def _cache_in_pin_tools(scarab_path, infra_dir, in_pin, bin_name, dbg_lvl):
+    """Caches the scarab-in-PIN tools named in in_pin (see IN_PIN_TOOLS) for bin_name, if they were built."""
+    for tool in in_pin:
+        built = Path(scarab_path) / "src" / "pin" / "pin_exec" / IN_PIN_TOOLS[tool] / "pin_exec.so"
+        if not built.is_file():
+            continue
+        _copy_atomic(built, Path(infra_dir) / "scarab_builds" / f"{tool}_{bin_name}")
+        info(f"Cached scarab-in-PIN tool as {tool}_{bin_name}", dbg_lvl)
 
 
 def build_scarab_binary(user, scarab_path, scarab_build, docker_home, docker_prefix, infra_dir, dbg_lvl=1, stream_build=False,
-                        in_pin=False):
+                        in_pin=()):
     local_uid = os.getuid()
     local_gid = os.getgid()
 
@@ -1107,7 +1120,7 @@ def _build_missing_scarab_version(
     docker_prefix: str,
     infra_dir: str,
     dbg_lvl: int,
-    in_pin: bool = False,
+    in_pin=(),
 ) -> None:
     build_mode = scarab_build if scarab_build else "opt"
     warn(
@@ -1142,8 +1155,7 @@ def _build_missing_scarab_version(
                 pin_dest = Path(infra_dir) / "scarab_builds" / pin_cache_name
                 _copy_atomic(built_pin_exec, pin_dest)
             info(f"Cached new pin_exec binary at {pin_dest}", dbg_lvl)
-            if in_pin:
-                _cache_in_pin_tool(slot, infra_dir, f"pin_exec_in_pin_{bin_name}", build_mode, dbg_lvl)
+            _cache_in_pin_tools(slot, infra_dir, in_pin, bin_name, dbg_lvl)
     except subprocess.CalledProcessError as exc:
         err(
             f"Failed to check out {target_hash} in a scarab build slot: {exc.stderr or exc.stdout or exc}",
@@ -1221,7 +1233,7 @@ def _touch_cache_hit(path, dbg_lvl=1):
 
 
 def rebuild_scarab(infra_dir, scarab_path, user, docker_home, docker_prefix, scarab_githash, scarab_build, stream_build=False, dbg_lvl=1,
-                   in_pin=False):
+                   in_pin=()):
     build_mode = scarab_build if scarab_build else "opt"
     current_cache_name = _cache_bin_name("scarab_current", build_mode)
     current_scarab_bin = f"{infra_dir}/scarab_builds/{current_cache_name}"
@@ -1269,10 +1281,10 @@ def rebuild_scarab(infra_dir, scarab_path, user, docker_home, docker_prefix, sca
                 except OSError:
                     hash_tag_matches = False
 
-                # obj-in-pin is only rebuilt by builds that asked for it
-                in_pin_tool = f"{scarab_path}/src/pin/pin_exec/obj-in-pin/pin_exec.so"
-                in_pin_ok = not in_pin or (os.path.isfile(in_pin_tool)
-                                           and os.path.getmtime(in_pin_tool) >= os.path.getmtime(scarab_bin))
+                # the in_pin tools are only rebuilt by builds that asked for them
+                built_tools = [f"{scarab_path}/src/pin/pin_exec/{IN_PIN_TOOLS[t]}/pin_exec.so" for t in in_pin]
+                in_pin_ok = all(os.path.isfile(t) and os.path.getmtime(t) >= os.path.getmtime(scarab_bin)
+                                for t in built_tools)
                 if diff_matches and hash_tag_matches and in_pin_ok:
                     print("Found recent Scarab binary, no build required")
                     _touch_cache_hit(current_scarab_bin, dbg_lvl)
@@ -1426,9 +1438,7 @@ def rebuild_scarab(infra_dir, scarab_path, user, docker_home, docker_prefix, sca
             if os.path.isfile(pin_exec_src):
                 pin_cache = githash_name.replace("scarab_", "pin_exec_scarab_", 1)
                 _copy_atomic(pin_exec_src, f"{infra_dir}/scarab_builds/{pin_cache}")
-            if in_pin:
-                _cache_in_pin_tool(scarab_path, infra_dir,
-                                   githash_name.replace("scarab_", "pin_exec_in_pin_scarab_", 1), None, dbg_lvl)
+            _cache_in_pin_tools(scarab_path, infra_dir, in_pin, githash_name, dbg_lvl)
             current_path = Path(current_scarab_bin)
             if current_path.exists() or current_path.is_symlink():
                 current_path.unlink()
@@ -1443,8 +1453,7 @@ def rebuild_scarab(infra_dir, scarab_path, user, docker_home, docker_prefix, sca
                     pin_current_path.unlink()
                 pin_current_path.symlink_to(pin_githash_name)
 
-        if in_pin:
-            _cache_in_pin_tool(scarab_path, infra_dir, "pin_exec_in_pin_scarab_current", None, dbg_lvl)
+        _cache_in_pin_tools(scarab_path, infra_dir, in_pin, "scarab_current", dbg_lvl)
 
     except Exception as e:
         err(f"Scarab build failed! {str(e)}", dbg_lvl)
@@ -1469,7 +1478,7 @@ def rebuild_scarab(infra_dir, scarab_path, user, docker_home, docker_prefix, sca
 #
 # Outputs:  scarab githash
 def prepare_simulation(user, scarab_path, scarab_build, docker_home, experiment_name, architecture, docker_prefix_list, infra_dir, scarab_binaries, interactive_shell=False, dbg_lvl=1, stream_build=False, rebuild_hint=None,
-                       in_pin=False):
+                       in_pin=()):
     # prepare docker images
     image_tag_list = []
     try:
@@ -1519,8 +1528,8 @@ def prepare_simulation(user, scarab_path, scarab_build, docker_home, experiment_
 
             cache_name = _cache_bin_name(bin_name, build_mode)
             scarab_ver = f"{infra_dir}/scarab_builds/{cache_name}"
-            in_pin_tool = f"{infra_dir}/scarab_builds/{_cache_bin_name(f'pin_exec_in_pin_{bin_name}', build_mode)}"
-            if os.path.isfile(scarab_ver) and (not in_pin or os.path.isfile(in_pin_tool)):
+            cached_tools = [f"{infra_dir}/scarab_builds/{tool}_{bin_name}" for tool in in_pin]
+            if os.path.isfile(scarab_ver) and all(os.path.isfile(t) for t in cached_tools):
                 info(f"Scarab binary named {bin_name} found in cache!", dbg_lvl)
                 continue
 
@@ -1639,9 +1648,10 @@ def prepare_simulation(user, scarab_path, scarab_build, docker_home, experiment_
             pin_obj_dir = dest_dir / "pin" / "pin_exec" / "obj-intel64"
             pin_obj_dir.mkdir(parents=True, exist_ok=True)
             pin_dest = pin_obj_dir / f"pin_exec_{bin_name}.so"
-            in_pin_cached = Path(infra_dir) / "scarab_builds" / _cache_bin_name(f"pin_exec_in_pin_{bin_name}", build_mode)
-            if in_pin_cached.is_file():
-                _copy_atomic(in_pin_cached, pin_obj_dir / f"pin_exec_in_pin_{bin_name}.so")
+            for tool in IN_PIN_TOOLS:
+                in_pin_cached = Path(infra_dir) / "scarab_builds" / f"{tool}_{bin_name}"
+                if in_pin_cached.is_file():
+                    _copy_atomic(in_pin_cached, pin_obj_dir / f"{tool}_{bin_name}.so")
 
             pin_src = pin_cached
             try:
@@ -1823,12 +1833,15 @@ def finish_simulation(user, docker_home, descriptor_path, root_dir, experiment_n
 def generate_single_scarab_run_command(user, workload_home, experiment, config_key, config,
                                        mode, seg_size, arch, scarab_binary, cluster_id,
                                        warmup, trace_warmup, trace_type, trace_file,
-                                       env_vars, bincmd, client_bincmd, scarab_in_pin=False):
+                                       env_vars, bincmd, client_bincmd, scarab_in_pin=False, pinball=False):
 
     if mode == "memtrace":
         command = f"run_memtrace_single_simpoint.sh \\\"{workload_home}\\\" \\\"/home/{user}/simulations/{experiment}/{config_key}\\\" \\\"{config}\\\" \\\"{seg_size}\\\" \\\"{arch}\\\" \\\"{warmup}\\\" \\\"{trace_warmup}\\\" \\\"{trace_type}\\\" /home/{user}/simulations/{experiment}/scarab {cluster_id} {trace_file} {scarab_binary}"
     elif mode == "pt":
         command = f"run_pt_single_simpoint.sh \\\"{workload_home}\\\" \\\"/home/{user}/simulations/{experiment}/{config_key}\\\" \\\"{config}\\\" \\\"{arch}\\\" \\\"{warmup}\\\" /home/{user}/simulations/{experiment}/scarab {scarab_binary} {seg_size} {trace_warmup}"
+    elif mode == "exec" and pinball:
+        exp_home = f"/home/{user}/simulations/{experiment}"
+        command = f"run_pinball_single_simpoint.sh \\\"{workload_home}\\\" \\\"{exp_home}/{config_key}\\\" \\\"{config}\\\" \\\"{seg_size}\\\" \\\"{arch}\\\" \\\"{warmup}\\\" {exp_home}/scarab {cluster_id} {scarab_binary}"
     elif mode == "exec":
         env_vars_safe = env_vars if env_vars else ""
         if scarab_in_pin:  # run_exec_single_simpoint.sh: scarab inside the PIN tool
@@ -1865,12 +1878,12 @@ def write_docker_command_to_file(user, local_uid, local_gid, workload, workload_
                                  docker_home, config_key, config, scarab_mode, scarab_binary,
                                  seg_size, architecture, cluster_id, warmup, trace_warmup, trace_type,
                                  trace_file, env_vars, bincmd, client_bincmd, filename, infra_dir, application_dir, slurm=False,
-                                 perf_stat=False, scarab_in_pin=False, perf_record=False):
+                                 perf_stat=False, scarab_in_pin=False, perf_record=False, pinball=False):
     try:
         scarab_cmd = generate_single_scarab_run_command(user, workload_home, experiment_name, config_key, config,
                                                         scarab_mode, seg_size, architecture, scarab_binary, cluster_id,
                                                         warmup, trace_warmup, trace_type, trace_file, env_vars, bincmd, client_bincmd,
-                                                        scarab_in_pin=scarab_in_pin)
+                                                        scarab_in_pin=scarab_in_pin, pinball=pinball)
         # Descriptor "perf_stat": true (or "topdown") makes a run fail when perf cannot count host instructions
         # on its node, instead of running unmeasured.
         if perf_stat:

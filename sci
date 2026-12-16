@@ -1561,7 +1561,7 @@ def run_build_scarab(descriptor_name: str) -> int:
             interactive_shell=False,
             dbg_lvl=2,
             stream_build=True,
-            in_pin=infra_utils.needs_in_pin(descriptor, workloads),
+            in_pin=infra_utils.in_pin_tools(descriptor, workloads),
         )
     except subprocess.CalledProcessError as exc:
         raise StepError(
