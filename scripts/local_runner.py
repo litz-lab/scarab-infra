@@ -15,7 +15,9 @@ from .utilities import (
         get_simpoints,
         write_docker_command_to_file,
         remove_docker_containers,
+        needs_in_pin,
         prepare_simulation,
+        scarab_in_pin,
         finish_simulation,
         get_image_list,
         get_docker_prefix,
@@ -233,7 +235,7 @@ def run_simulation(user, descriptor_data, workloads_data, infra_dir, descriptor_
                                                  docker_home, config_key, config, sim_mode, scarab_binary,
                                                  seg_size, architecture, cluster_id, warmup, trace_warmup, trace_type,
                                                  trace_file, env_vars, bincmd, client_bincmd, filename, infra_dir, application_dir, perf_stat=descriptor_data.get("perf_stat", False), perf_record=descriptor_data.get("perf_record", False),
-                                                 scarab_in_pin=bool(configs[config_key].get("scarab_in_pin", False)))
+                                                 scarab_in_pin=scarab_in_pin(configs[config_key], scarab_build))
                     tmp_files.add(filename)
                     command = '/bin/bash ' + filename
                     remove_jobs.add((config_key, suite, subsuite, workload, cluster_id))
@@ -280,7 +282,7 @@ def run_simulation(user, descriptor_data, workloads_data, infra_dir, descriptor_
 
         try:
             scarab_githash, image_tag_list = prepare_simulation(user, scarab_path, scarab_build, descriptor_data['root_dir'], experiment_name, architecture, docker_prefix_list, infra_dir, scarab_binaries, interactive_shell=False, dbg_lvl=dbg_lvl,
-                                                               in_pin=any(c.get("scarab_in_pin") for c in configs.values()))
+                                                               in_pin=needs_in_pin(descriptor_data, workloads_data))
         except RuntimeError as e:
             # This error prints a message. Now stop execution
             return

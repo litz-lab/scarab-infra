@@ -54,7 +54,7 @@
       "warmup":null
     }
   ],
-  "_configurations":"scarab configurations to sweep. slurm_options passes extra arguments to sbatch (ignored for manual runner); '--mem' is no longer needed here as memory is scheduled per-simpoint automatically. memory_overhead_mb (optional, default 0) adds a fixed MB overhead on top of the per-simpoint base memory for configs that allocate extra Scarab structures. Options: https://slurm.schedmd.com/sbatch.html",
+  "_configurations":"scarab configurations to sweep. slurm_options passes extra arguments to sbatch (ignored for manual runner); '--mem' is no longer needed here as memory is scheduled per-simpoint automatically. memory_overhead_mb (optional, default 0) adds a fixed MB overhead on top of the per-simpoint base memory for configs that allocate extra Scarab structures. scarab_in_pin (optional, default true, false for dbg builds): exec runs have scarab inside the PIN tool; false runs it as a separate process (slower, deprecated). Options: https://slurm.schedmd.com/sbatch.html",
   "configurations":{
     "icache_32k":{
       "params":"--icache_size 32768",
