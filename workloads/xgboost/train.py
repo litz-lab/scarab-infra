@@ -6,8 +6,7 @@ import numpy as np
 import treelite
 import xgboost
 from sklearn.model_selection import train_test_split
-import os.path
-import os.environ
+import os
 import treelite_runtime
 
 data_dir = os.environ['tmpdir']
