@@ -37,6 +37,7 @@ run cd rocket-chip && git checkout aca2f0c3b9fb81f42e4d1 && git submodule update
 RUN mkdir $tmpdir/rocket-chip/riscv
 ENV RISCV=$tmpdir/rocket-chip/riscv
 RUN cd $tmpdir/rocket-chip/riscv-tools/riscv-fesvr && mkdir build && cd build && ../configure --prefix=$RISCV --target=riscv64-unknown-elf && make install
+RUN pip install gdown
 RUN cd $tmpdir/rocket-chip && gdown https://drive.google.com/uc?id=1WnrYhhYTGUMpndvoNpnzJOjgxdTOBHyL && tar -xvf emulator.tar.gz
 ENV LD_LIBRARY_PATH="${LD_LIBRARY_PATH}:$tmpdir/rocket-chip/riscv/lib"
 
