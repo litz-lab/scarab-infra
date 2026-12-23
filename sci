@@ -1670,52 +1670,54 @@ def run_build_image(workload_group: str) -> int:
     infra_utils = load_infra_utilities()
     current_ref = infra_utils.image_tag_for(workload_group, str(REPO_ROOT))
 
-    output = run_command(
-        ["docker", "images", "--format", "{{.Repository}}:{{.Tag}}"],
-        capture=True,
-    )
-    images = {line.strip() for line in (output or "").splitlines() if line.strip()}
+    # dockerfile-plus builds running at once on one host can build each other's Dockerfile
+    with infra_utils.file_lock("/tmp/scarab_infra_docker_build.lock"):
+        output = run_command(
+            ["docker", "images", "--format", "{{.Repository}}:{{.Tag}}"],
+            capture=True,
+        )
+        images = {line.strip() for line in (output or "").splitlines() if line.strip()}
 
-    print_heading("Build Docker Image")
-    info(f"Workload group: {workload_group}")
-    info(f"Target tag: {current_ref}")
+        print_heading("Build Docker Image")
+        info(f"Workload group: {workload_group}")
+        info(f"Target tag: {current_ref}")
 
-    if current_ref in images:
-        info(f"Image {current_ref} already available; nothing to do.")
-        return 0
+        if current_ref in images:
+            info(f"Image {current_ref} already available; nothing to do.")
+            return 0
 
-    # Someone else -- CI, or another node -- may have already built this exact
-    # content. Identical content means an identical tag, so a plain pull hits.
-    remote_ref = f"ghcr.io/litz-lab/scarab-infra/{current_ref}"
-    try:
-        info(f"Pulling prebuilt image {remote_ref}")
-        run_command(["docker", "pull", remote_ref])
-        run_command(["docker", "tag", remote_ref, current_ref])
-        run_command(["docker", "rmi", remote_ref], check=False)
+        # Someone else -- CI, or another node -- may have already built this exact
+        # content. Identical content means an identical tag, so a plain pull hits.
+        remote_ref = f"ghcr.io/litz-lab/scarab-infra/{current_ref}"
+        try:
+            info(f"Pulling prebuilt image {remote_ref}")
+            run_command(["docker", "pull", remote_ref])
+            run_command(["docker", "tag", remote_ref, current_ref])
+            run_command(["docker", "rmi", remote_ref], check=False)
+            info(f"Docker image ready: {current_ref}")
+            return 0
+        except StepError:
+            info(f"No prebuilt image published for this content; building from Dockerfile.")
+
+        dockerfile_path = target_dir / "Dockerfile"
+        if not dockerfile_path.is_file():
+            raise StepError(f"Dockerfile not found at {dockerfile_path}")
+
+        run_command(
+            [
+                "docker",
+                "build",
+                str(REPO_ROOT),
+                "-f",
+                str(dockerfile_path),
+                "--no-cache",
+                "-t",
+                current_ref,
+            ],
+        )
+
         info(f"Docker image ready: {current_ref}")
         return 0
-    except StepError:
-        info(f"No prebuilt image published for this content; building from Dockerfile.")
-
-    dockerfile_path = target_dir / "Dockerfile"
-    if not dockerfile_path.is_file():
-        raise StepError(f"Dockerfile not found at {dockerfile_path}")
-
-    run_command(
-        [
-            "docker",
-            "build",
-            str(REPO_ROOT),
-            "-f",
-            str(dockerfile_path),
-            "--no-cache",
-            "-t",
-            current_ref,
-        ],
-    )
-
-    info(f"Docker image ready: {current_ref}")
-    return 0
 
 
 def maybe_install_slurm(_: argparse.Namespace) -> Tuple[bool, str]:
