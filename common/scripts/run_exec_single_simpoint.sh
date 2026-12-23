@@ -65,8 +65,8 @@ cd $OUTDIR/$segID
 # run dir and rewrite the command's reference-dir prefix to it, so every output
 # lands locally. A real copy (not symlinks) is required because the shared tree
 # is often polluted with prior-run output files: a symlink to such a file is a
-# link to a read-only NFS target, and overwriting it fails. Run dirs are small
-# (tens to ~200 MB) and the copy is removed on exit. Overlayfs/bind copy-on-
+# link to a read-only NFS target, and overwriting it fails. The copy is
+# removed on exit. Overlayfs/bind copy-on-
 # write would avoid the copy but needs root; the benchmark runs unprivileged.
 
 # workloads_db stores paths with a literal $tmpdir; expand it (as the eval
@@ -80,7 +80,13 @@ mkdir -p "$RUNDIR"
 # Real local copy (dereferencing any source symlinks): every file becomes a
 # writable local file owned by us, so the benchmark can create/overwrite its
 # outputs. Preserve timestamps but not ownership (we may not be the owner).
-cp -rL --preserve=timestamps "$REFDIR"/. "$RUNDIR"/
+# Files over 64 MB (x264's 1.7 GB input) are copied with direct I/O: Slurm counts the page cache of a plain
+# copy as job memory. Not symlinks: apps size their reads by the file system's block size, so NFS changes the run.
+(cd "$REFDIR" && find -L . -type d -print0) | (cd "$RUNDIR" && xargs -0 mkdir -p)
+(cd "$REFDIR" && find -L . -type f ! -size +64M -exec cp -L --preserve=timestamps --parents -t "$RUNDIR" {} +)
+(cd "$REFDIR" && find -L . -type f -size +64M \
+  -exec dd if={} of="$RUNDIR/{}" bs=4M iflag=nocache oflag=direct status=none \; \
+  -exec cp -L --attributes-only --preserve=mode,timestamps {} "$RUNDIR/{}" \;)
 chmod -R u+rwX "$RUNDIR"
 # Point the command's binary/inputs/outputs at the private RUNDIR.
 BINCMD="${BINCMD//$REFDIR/$RUNDIR}"
