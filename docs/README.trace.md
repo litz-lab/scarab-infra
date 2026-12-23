@@ -135,6 +135,24 @@ trace run), so non-deterministic failures may not reproduce across runs.
 For workloads with discrete timesteps (e.g., server request loops). Each
 timestep is traced separately with a timeout.
 
+### `pinball_extraction`
+Records an SDE pinball (5 warmup segments and the target segment) for every
+simpoint, after a `cluster_only` run. The pinballs go to
+`<traces_dir>/<suite>/<subsuite>/<workload>/traces/pinballs/<segment>/`.
+
+To simulate from them, set `"pinball": true` in a configuration of a simulation
+descriptor and use `"simulation_type": "exec"`:
+
+```json
+"configurations": {
+  "replay": {"params": "", "binary": "scarab_<githash>", "slurm_options": "", "pinball": true}
+}
+```
+
+The pinball replaces the live program, so a run gives the same results on every
+host. It is off by default and needs scarab inside the PIN tool (the default;
+not `"scarab_in_pin": false`) and scarab 5e45ae8 (#865) or later.
+
 ## Pipeline Stages
 
 The pipeline runs inside a Docker container via `run_simpoint_trace.py`. Each
