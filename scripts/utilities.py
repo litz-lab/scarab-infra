@@ -369,7 +369,9 @@ def file_lock(lock_path):
     fd = None
     for _ in range(50):
         try:
-            fd = os.open(lock_path, os.O_CREAT | os.O_RDWR)
+            # fs.protected_regular denies O_CREAT on another user's file in sticky /tmp, so open an existing one without it
+            flags = os.O_RDWR if os.path.exists(lock_path) else os.O_CREAT | os.O_RDWR
+            fd = os.open(lock_path, flags)
             break
         except OSError as e:
             if e.errno == errno.EACCES:
