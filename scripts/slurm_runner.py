@@ -548,6 +548,7 @@ def run_simulation(user, descriptor_data, workloads_data, infra_dir, descriptor_
 
     tmp_files = set()
     remove_jobs = set()
+    old_job_logs = {}  # read by the cleanup if submission fails before it is set
 
     def run_single_workload(suite, subsuite, workload, exp_cluster_id, sim_mode, warmup):
         try:
