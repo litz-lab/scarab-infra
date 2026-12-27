@@ -240,7 +240,7 @@ event_thread_init(void *drcontext)
 {
     /* create an instance of our data structure for this thread */
     per_thread_data *t_data = (per_thread_data *)dr_thread_alloc(drcontext, sizeof(per_thread_data));
-    *t_data = {};
+    new (t_data) per_thread_data();  // dr_thread_alloc returns raw memory: construct, do not assign
     t_data->clear();
     t_data->thread_id = dr_get_thread_id(drcontext);
     dr_printf("[%llu] new thread\n", t_data->thread_id);
