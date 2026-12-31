@@ -1902,6 +1902,7 @@ def maybe_check_claude_cli_auth(_: argparse.Namespace) -> Tuple[bool, str]:
 
 AGENT_HOOK_REL = "tools/mcp/force_sci_hook.py"
 AGENT_MCP_REL = "tools/mcp/sci_mcp.py"
+AGENT_QUERY_REL = "tools/mcp/sci_query.py"  # imported by sci_mcp.py
 
 
 AGENT_INSTALL_DIR = Path.home() / ".claude" / "tools"
@@ -1939,10 +1940,10 @@ def refresh_agent_guardrails() -> None:
             info(maybe_install_agent_guardrails(None)[1])
             return
 
-        for rel in (AGENT_HOOK_REL, AGENT_MCP_REL):
+        for rel in (AGENT_HOOK_REL, AGENT_MCP_REL, AGENT_QUERY_REL):
             src = REPO_ROOT / rel
             dest = AGENT_INSTALL_DIR / Path(rel).name
-            if not dest.is_file() or src.read_bytes() == dest.read_bytes():
+            if dest.is_file() and src.read_bytes() == dest.read_bytes():
                 continue
             shutil.copy2(src, dest)
             dest.chmod(0o755)
@@ -2040,6 +2041,7 @@ def maybe_install_agent_guardrails(_: argparse.Namespace) -> Tuple[bool, str]:
         return True, "Guardrail scripts are missing from this checkout; skipped."
 
     server_path = _install_agent_copy(server_path)
+    _install_agent_copy(REPO_ROOT / AGENT_QUERY_REL)
     hook_path = _install_agent_copy(hook_path)
     parts = [_install_agent_mcp(server_path), _install_agent_hook(hook_path)]
     parts.append("Restart your agent CLI to load them.")
